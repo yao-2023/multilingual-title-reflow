@@ -1,0 +1,66 @@
+# Language and Line-Break Rules
+
+These rules are starting points, not a substitute for looking at the rendered result. The breaks below were visually checked on the 2026 Christmas PSD at a 750x586 prototype frame; re-check them whenever copy, font, frame size, or language set changes.
+
+## Universal rules
+
+- Main title first: split at a semantic phrase boundary, never inside a word, and keep diacritics attached to their base letter.
+- Do not preserve a PC one-line break by shrinking text until it becomes tiny. Use the available frame and make the title readable.
+- Keep punctuation with the adjacent word. Avoid a one-word orphan line unless the design intentionally uses it.
+- All languages must use the same fixed frame size. Never make a larger frame for one language.
+- Keep main title and subtitle as separate layers inside the frame.
+- For flat raster artwork, cut only at a visible gap between glyphs. A cut through a connected glyph or combining mark is a failure even if the code runs.
+- For Thai, Japanese, Korean, and other scripts where naive slicing fails, verify at full resolution; when uncertain, keep one line.
+
+## Verified break plan
+
+| Language | Main title | Subtitle | Method / known pitfall |
+| --- | --- | --- | --- |
+| ES | `Campanas` / `de Año Nuevo.` | `·Celebra el Carnaval` / `de los deseos invernales en Heartopia·` | Letter/word groups reflowed in PhotoCraft; keep `de Año Nuevo` together. |
+| EN | `Ring in the` / `New Year` | `·Celebrate Wintertide` / `Wishes in Heartopia·` | Keep `New Year` together; article may end line 1. |
+| ID | `Sambut Tahun Baru` / `dengan Meriah.` | `·Rayakan Harapan` / `Musim Dingin di Heartopia·` | Keep `Tahun Baru` and `dengan Meriah` intact. |
+| PT | `Celebre a Chegada` / `do Ano Novo!` | `·Viva a Magia dos Desejos` / `de Inverno em Heartopia!·` | Keep prepositional phrase with `Ano Novo`. |
+| DE | `Neujahrs` / `geläut` | `·Feiere das Winterfestival` / `zusammen in Heartopia·` | Compound split is intentional for this artwork; if copy changes, reconsider hyphenation instead of blindly copying this split. |
+| RU | `Новогодний` / `Звон` | `·Загадай зимнее желание` / `в Городке·` | Never split Cyrillic words; keep `в Городке` together. |
+| CN | `钟声迎新岁` (single line) | `·在小镇 共赴冬愿嘉年华·` | Connected glyph artwork; do not slice characters. Changing the title requires regeneration. |
+| TC | `鐘聲迎新歲` (single line) | `·在小鎮 共赴冬願嘉年華·` | Same connected-glyph constraint as CN. |
+| JP | `鐘の音と` / `ともに新年へ` | `·ハートピアで冬の願い` / `カーニバルを楽しもう·` | Flat cut at x≈838. Do not cut at x≈939, which splits `ともに`. Inspect missing-font fallback. |
+| KR | `새해를` / `알리는 종소리.` | `·두근두근타운과 함께하는` / `겨울의 소원 카니발·` | Flat cut at x≈770. Keep particles with the preceding word. |
+| TH | `เสียงระฆังต้อนรับปีใหม่` (single line) | `· ร่วมฉลองคาร์นิวัลฤดูหนาว` / `ด้วยกันใน Heartopia ·` | Cuts at x≈731 or x≈1064 split `ต้อนรับ`; do not force two lines. Inspect missing-font fallback. |
+| FR | `Célébrons` / `la nouvelle année` | `·Fêtons le Carnaval` / `des vœux d'hiver à Heartopia·` | Flat cut at x≈801. Original subtitle used an overlay shape for `œ`; retyping Unicode `œ` worked in the prototype but must be rechecked. |
+
+## Script-specific notes
+
+### Thai
+
+Thai does not use spaces between words. Do not split by character count. If a new Thai copy must wrap, segment words first (for example with a Thai word segmenter) and keep vowel/tone marks with their base cluster; otherwise keep one line and fit it proportionally.
+
+### Japanese
+
+Prefer phrase boundaries over equal-width splitting. Keep okurigana and particles attached to the word they belong to. On this PSD, `ともに` was split by a candidate cut at x≈939; x≈838 worked.
+
+### Korean
+
+Keep particles with the preceding word. Check that a flat cut does not pass through a syllable or decorative glow. `새해를 / 알리는 종소리.` is the checked break for this artwork.
+
+### French
+
+Keep `œ` as a single Unicode character when editing text, and verify the font renders it rather than dropping it. Do not rely on a separate overlay shape unless the source layer stack explicitly requires it.
+
+### Chinese and Japanese connected artwork
+
+If the main title is a flattened smart object or connected shape, a clean character split may be impossible. Keep it single-line when possible. If the user requires a keyword change, mark it as a regeneration task rather than pretending it is editable text.
+
+## Editable-title escalation with Mivo
+
+Use Mivo only when the user requires a main-title copy change that cannot be done with PSD text or movable letter layers.
+
+1. Mark the language as `requires_regeneration` in the plan notes.
+2. Ask the user before invoking Mivo; do not silently regenerate a title.
+3. Supply the source title image, exact new copy, target frame/safe area, and style references (colors, bevel/glow, stroke, decorations).
+4. Inspect the generated title at full size for spelling, diacritics, line breaks, glyph integrity, and effect consistency.
+5. Only after manual acceptance compose it into the fixed frame. A Mivo result is a reviewed replacement, not deterministic source-layer editability.
+
+## Font warnings
+
+The prototype run reported missing `Rounded Mplus1c`, `Kanit`, and `Myriad Pro` fonts. A successful PNG export does not prove the intended font was used. Check the render and explicitly flag substitution risk, especially for JP and TH, until the required fonts are installed or the substitution is approved.

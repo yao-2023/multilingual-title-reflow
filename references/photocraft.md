@@ -1,0 +1,73 @@
+# PhotoCraft Operational Notes
+
+Use PhotoCraft as the default extraction and layer-reflow engine. Do not substitute a Photoshop automation that was not requested.
+
+## CLI discovery
+
+The scripts find `photocraft-cli` in this order:
+
+1. `--cli PATH`
+2. `PHOTOCRAFT_CLI` environment variable
+3. `photocraft-cli` on `PATH`
+
+Set `PHOTOCRAFT_CLI` in the task shell rather than hardcoding a machine-specific path in a plan or script.
+
+## Read the PSD once
+
+```bash
+photocraft-cli info --compact --approve-high-memory /path/to/source.psd
+```
+
+Cache the JSON as `psd_info.json` and reuse it for planning and validation. The 971 MB reference PSD reported roughly 1.52 GB required memory against a 16 GB machine, so avoid unnecessary repeated opens.
+
+Useful fields in the tree:
+
+- `id`, `name`, `kind`, `visible`, `bounds`
+- `kind: "Type"` with `text.font` and `text.text` for editable text
+- `kind: "Group"` for letter/word groups and subtitles
+- `kind: "Smart Object"` or `"Pixel"` for possibly flattened artwork
+- `effects.items` for drop shadow, outer glow, bevel, etc.
+- `smartContents` for smart-object references
+
+`bounds` may be missing on groups; compute the union of visible descendants when needed.
+
+## Render passes
+
+The plan runner uses:
+
+```bash
+photocraft-cli run source.psd \
+  --approve-high-memory --no-gpu --format png --out out.png \
+  --cmd layer.setProps --params '{"layer":577,"visible":true}' \
+  --cmd layer.translate --params '{"layer":601,"dx":-40,"dy":12}'
+```
+
+Commands used by the workflow:
+
+| Command | Purpose |
+| --- | --- |
+| `layer.setProps` | Show/hide layers (`{"layer": id, "visible": bool}`) |
+| `layer.translate` | Move a layer or group by `dx`/`dy` |
+| `type.edit` | Replace a Type layer's copy; include `\n` for line breaks |
+| `type.setStyle` | Center-align an edited text layer |
+
+Each pass starts from the original PSD and exports the full transparent canvas. Do not save over the source PSD.
+
+## MCP versus CLI
+
+- If using PhotoCraft MCP, its allowed roots may reject files in `Downloads` or symlinks outside the workspace. Copy the PSD into the task workspace first, then open it with high-memory approval.
+- Keep heavy operations on the CLI path when possible; the CLI is deterministic and easier to record in a plan.
+- If the MCP is used, export raw layers into the same `raw/` directory and keep the same `compose_frames.py` pipeline.
+
+## Coordinates and output
+
+- Raw renders are full-canvas transparent PNGs (for example 1920x1080), not cropped title images.
+- `compose_frames.py` crops by the alpha bounding box.
+- `split_vertical.cut_x` is an absolute X coordinate on the full raw canvas, not a coordinate inside the cropped title. Validate it against the alpha bounds.
+- Check that a flat cut does not slice through a glyph or glow; crop-trimming will not fix a bad cut.
+
+## Warnings and failure checks
+
+- Capture stderr/stdout and surface font or fallback warnings. Missing fonts were reported for `Rounded Mplus1c`, `Kanit`, and `Myriad Pro` in the reference run.
+- A zero exit code is not enough: verify the output PNG exists, has visible alpha pixels, and looks correct.
+- Do not include hidden checkerboard/glow alternates merely because they exist in the PSD. Inspect visibility and the final preview.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "多语言标题重排"
+  short_description: "将多语言 PC 标题 PSD 重排为移动端固定框组件"
+  default_prompt: "Use $multilingual-title-reflow to turn the supplied multilingual PC title PSD into fixed-frame mobile title components and place them only on the Figma page I explicitly authorize."

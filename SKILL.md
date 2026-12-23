@@ -1,0 +1,74 @@
+---
+name: multilingual-title-reflow
+description: "将 PC 端多语言标题 PSD 重排为移动端固定框标题组件：处理主副标题换行、PhotoCraft 分层重排、固定尺寸输出、校验与 Figma 指定页面落版。不用于普通文案翻译、整页 UI 改版或未授权页面的设计修改。"
+---
+
+# Multilingual Title Reflow
+
+把 PC 横版多语言标题 PSD 重排成移动端固定尺寸的主副标题组件。默认用 PhotoCraft 从源 PSD 分层重排，所有语言共用同一固定尺寸 frame；主标题必须保留可修改能力，扁平栅格标题只有在用户确认后才走 Mivo 重新生成并人工验收。
+
+## Hard boundaries
+
+- Figma 只允许修改当前任务中用户明确给出的页面。其他页面、组件母版、实例、历史/备份页全部只读；不得移动母版、替换实例或把历史页当草稿区。需要跨页修改时先停下询问。
+- 不复用现成 Figma 设计稿当捷径；每个新需求都从给定源 PSD 走一遍生成流程。
+- 源 PSD 永远不覆盖。中间文件、预览、输出写到独立任务目录。
+- 主标题必须可改。PSD 是扁平位图/智能对象栅格时，不要宣称可编辑；标记 `requires_regeneration`，经用户确认后才调用 Mivo 重新生成，并对文案、换行、字体、光效做人工验收。
+- 用户说“测试”时只操作当前链接指定的页面；没给链接就只做本地生成，不写 Figma。
+
+## Inputs
+
+- 源 PSD 路径、本次需要的语言列表。
+- 固定 frame 尺寸、标题安全区、主副标间距和副标缩放；未指定时先给出方案并让用户确认。
+- 只有在用户明确给出 Figma 文件/页面链接并授权落版时，才读写 Figma。
+- 可选：指定换行、改字需求、参考图。
+
+## Workflow
+
+1. **检查 PSD**：运行 `scripts/inspect_psd.py` 缓存 `psd_info.json`。先判断可行性：标题是 `Type` 文字、可移动字母/词组，还是扁平栅格；记录缺失字体和特殊叠加层。
+2. **写语言计划**：按 `references/language-rules.md` 决定每种语言的主副标题换行；按 `references/authoring-plan.md` 写 `plan.json`，显式记录显隐、位移、改字命令。
+3. **渲染原始层**：用 `scripts/render_plan.py` 通过 PhotoCraft 为每种语言导出 title/subtitle 透明 PNG；先 `--dry-run` 看命令。
+4. **合成固定框**：用 `scripts/compose_frames.py` 将每种语言放进完全相同的 frame，输出 1x/2x、预览图、contact sheet 与 manifest。
+5. **本地验收**：用 `scripts/validate_outputs.py` 检查尺寸、透明底、越界、重复语言和文件完整性；逐语言看预览，尤其是变音符号、泰文/日文/韩文断行、字体回退。
+6. **落 Figma**：只有用户明确授权后才执行，严格按 `references/figma-handoff.md`，只写指定页面，新建同尺寸组件变体，主副标题分层，不碰其他页面与现有母版/实例。
+
+## Scripts
+
+Run from the task working directory, or call scripts with absolute paths:
+
+```bash
+python3 scripts/inspect_psd.py --psd <source.psd> --out task/psd_info.json
+
+python3 scripts/render_plan.py \
+  --plan task/plan.json --info-json task/psd_info.json \
+  --raw-dir task/raw --dry-run --print-commands
+
+python3 scripts/compose_frames.py \
+  --spec task/compose.json --raw-dir task/raw --out task/out
+
+python3 scripts/validate_outputs.py \
+  --spec task/compose.json --out task/out
+```
+
+One-command runner:
+
+```bash
+python3 scripts/run_pipeline.py \
+  --psd <source.psd> --plan task/plan.json --compose task/compose.json \
+  --workdir task
+```
+
+Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--dry-run` only inspects/compiles and never launches a PhotoCraft render.
+
+## References
+
+- `references/authoring-plan.md` — plan JSON schema, visibility order, layer references, render checks.
+- `references/language-rules.md` — 12-language break guidance, known pitfalls, font warnings, Mivo escalation.
+- `references/photocraft.md` — PhotoCraft CLI/MCP patterns, memory flags, coordinate semantics.
+- `references/figma-handoff.md` — page authorization gate, component structure, stale-ID rule.
+
+## Output expectations
+
+- Every language has the same frame dimensions and separate main-title/subtitle layers.
+- `manifest.json` records source files, raw alpha bounds, cut positions, scales, display coordinates, and output names.
+- `validation-report.json` must pass before any Figma write.
+- Keep the generated previews/contact sheet available for the user to inspect; do not claim success without visual review.

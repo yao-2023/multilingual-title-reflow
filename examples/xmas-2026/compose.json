@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "frame": {
+    "width": 750,
+    "height": 586
+  },
+  "layout": {
+    "title_max_width": 690,
+    "title_max_height": 400,
+    "subtitle_scale": 0.56,
+    "gap": 14,
+    "split_line_gap": 24,
+    "preview_background": "#182034"
+  },
+  "languages": [
+    {
+      "code": "es",
+      "title": {"source": "es-title-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-es-raw.png"}
+    },
+    {
+      "code": "en",
+      "title": {"source": "letter-en-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-en-raw.png"}
+    },
+    {
+      "code": "id",
+      "title": {"source": "letter-id-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-id-raw.png"}
+    },
+    {
+      "code": "pt",
+      "title": {"source": "letter-pt-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-pt-raw.png"}
+    },
+    {
+      "code": "de",
+      "title": {"source": "letter-de-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-de-raw.png"}
+    },
+    {
+      "code": "ru",
+      "title": {"source": "letter-ru-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-ru-raw.png"}
+    },
+    {
+      "code": "cn",
+      "title": {"source": "flat-cn-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-cn-raw.png"}
+    },
+    {
+      "code": "tc",
+      "title": {"source": "flat-tc-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-tc-raw.png"}
+    },
+    {
+      "code": "jp",
+      "title": {"source": "flat-jp-raw.png", "mode": "split_vertical", "cut_x": 838},
+      "subtitle": {"source": "sub-jp-raw.png"}
+    },
+    {
+      "code": "kr",
+      "title": {"source": "flat-kr-raw.png", "mode": "split_vertical", "cut_x": 770},
+      "subtitle": {"source": "sub-kr-raw.png"}
+    },
+    {
+      "code": "th",
+      "title": {"source": "flat-th-raw.png", "mode": "as_is"},
+      "subtitle": {"source": "sub-th-raw.png"}
+    },
+    {
+      "code": "fr",
+      "title": {"source": "flat-fr-raw.png", "mode": "split_vertical", "cut_x": 801},
+      "subtitle": {"source": "sub-fr-raw.png"}
+    }
+  ]
+}

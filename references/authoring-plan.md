@@ -1,0 +1,100 @@
+# Authoring a PhotoCraft Plan
+
+`render_plan.py` executes explicit PhotoCraft commands from a JSON plan. Keep the plan in the task directory next to `psd_info.json` so the exact layer visibility, translations, and copy edits are reproducible.
+
+## Schema
+
+```json
+{
+  "schema_version": 1,
+  "languages": {
+    "es": {
+      "group": "ES",
+      "passes": [
+        {
+          "name": "title",
+          "output": "es-title-raw.png",
+          "show_path": ["ES/主标"],
+          "isolate_children": {
+            "ES/主标/组 6 拷贝": ["ES/主标/组 6 拷贝/组 4"]
+          },
+          "hide": ["ES/主标/组 6"],
+          "show": ["ES/鹿"],
+          "set_visible": [],
+          "commands": [
+            {
+              "cmd": "layer.translate",
+              "params": {"layer": 601, "dx": -40, "dy": 12}
+            }
+          ]
+        },
+        {
+          "name": "subtitle",
+          "output": "sub-es-raw.png",
+          "show_path": ["ES/副标"],
+          "isolate_children": {"ES/副标": ["ES/副标/·Celebra el Carnaval de los deseos invernales en Heartopia·"]},
+          "commands": [
+            {
+              "cmd": "type.edit",
+              "params": {
+                "layer": 505,
+                "text": "·Celebra el Carnaval\nde los deseos invernales en Heartopia·"
+              }
+            },
+            {"cmd": "type.setStyle", "params": {"layer": 505, "align": "center"}}
+          ]
+        }
+      ]
+    }
+  }
+}
+```
+
+`group` must be a top-level language group. Every pass runs against the original PSD in isolation, so one pass cannot leak visibility changes into another.
+
+The layer names above illustrate the schema only; inspect the actual PSD tree before copying any visibility list.
+
+## Visibility order
+
+For each pass, commands are generated in this order:
+
+1. Hide every top-level layer except `group`.
+2. Follow `show_path`: each entry must be a child of the previous layer. All siblings at that level are hidden and the entry is shown. The first entry must be a child of `group`.
+3. Apply `isolate_children`: for each parent, show only the listed child IDs and hide its other children.
+4. Apply `hide`, then `show`, then `set_visible` overrides.
+5. Apply raw `commands` in order.
+
+Layer references can be an integer ID, a numeric string, a unique layer name, or a full slash path such as `ES/主标/组 6 拷贝/组 4`. Prefer IDs in a saved plan after resolving paths once. Layer IDs belong to a specific PSD; regenerate them when the source PSD changes.
+
+## Pass recipes
+
+### Editable subtitle or text title
+
+- Confirm `kind == "Type"` in `psd_info.json` before using `type.edit`.
+- Use `show_path` to reach the subtitle group, then `isolate_children` to keep the text layer and any required overlay shapes.
+- Send the complete copy with an explicit newline (`\n`) to `type.edit`, then center with `type.setStyle`.
+- Inspect the rendered PNG; do not trust a command exit code alone.
+
+### Letter or word-group title
+
+- `kind: Group` or `Smart Object` letter/word units can be moved with `layer.translate` while preserving source effects.
+- Read current bounds from `psd_info.json`, calculate per-layer `dx`/`dy`, and record every translation in `commands`.
+- Keep decorative layers (wand, star, deer, etc.) only when they belong in the mobile title; position them explicitly.
+- Hide large backdrop/glow alternates if they are not part of the intended final title.
+
+### Flat raster title
+
+- If the title is a flattened Pixel/Smart Object interior, it is not editable text. Export it as-is or split it at a visible gap in `compose_frames.py` using `split_vertical`.
+- If the user requires a copy change, stop and follow the Mivo escalation rules in `language-rules.md`; never claim the raster title is editable.
+
+## Checks before rendering
+
+```bash
+python3 scripts/render_plan.py \
+  --plan task/plan.json \
+  --info-json task/psd_info.json \
+  --raw-dir task/raw \
+  --dry-run --print-commands
+```
+
+Verify that output filenames are unique, every path follows the PSD tree, each pass exports only its intended title or subtitle, and no pass writes outside `--raw-dir`. Then run the real render. Never overwrite the source PSD.
