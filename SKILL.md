@@ -1,11 +1,19 @@
 ---
 name: multilingual-title-reflow
-description: "将 PC 端多语言标题 PSD 重排为移动端固定框标题组件：处理主副标题换行、PhotoCraft 分层重排、固定尺寸输出、校验与 Figma 指定页面落版。不用于普通文案翻译、整页 UI 改版或未授权页面的设计修改。"
+description: "当用户说“修改竖版标题字”时触发；将 PC 端多语言标题 PSD 重排为移动端固定框标题组件：处理主副标题换行、PhotoCraft 分层重排、固定尺寸输出、校验与 Figma 指定页面落版。不用于普通文案翻译、整页 UI 改版或未授权页面的设计修改。"
 ---
 
 # Multilingual Title Reflow
 
 把 PC 横版多语言标题 PSD 重排成移动端固定尺寸的主副标题组件。默认用 PhotoCraft 从源 PSD 分层重排，所有语言共用同一固定尺寸 frame；主标题必须保留可修改能力，扁平栅格标题只有在用户确认后才走 Mivo 重新生成并人工验收。
+
+## Explicit Trigger
+
+当用户消息包含精确短语 `修改竖版标题字` 时，必须使用本 Skill。
+
+- 该触发词表示进入多语言竖版/移动端标题重排流程。
+- 触发词不授予 Figma 权限；仍只能操作当前任务中用户明确指定的 Figma 页面，其他页面保持只读。
+- 如果用户只发触发词、没有提供 PSD 或目标页面，先收集源 PSD、语言列表、固定 frame 尺寸；没有明确页面链接时只做本地生成。
 
 ## Hard boundaries
 
