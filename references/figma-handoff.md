@@ -40,6 +40,8 @@ On the authorized page only:
   - `副标题 / 底` — subtitle background plate/glow/decorations, no text.
   - `副标题 / 文字` — subtitle text only.
 - Only create decoration layers that actually exist for that language; never leave an empty layer.
+- Crop each decoration layer to its own tight alpha bbox and place it at its scaled offset inside the fixed frame. Never reuse the main-title or combined-title bounding box for a decoration layer; a full-frame transparent rectangle makes the decoration impossible to select or move independently in Figma.
+- Keep all layer rectangles fully inside the fixed variant frame, with non-empty image fills, and verify each layer's geometry against the local manifest.
 - Place new work where the user requested; do not rearrange unrelated existing designs.
 - Record the created node IDs and verify the resulting page. If a write fails or looks wrong, stop and report; do not repair it by editing another page.
 
