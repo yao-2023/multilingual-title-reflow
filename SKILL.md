@@ -41,7 +41,7 @@ description: "当用户说“修改竖版标题字”时触发；将 PC 端多�
 
 ## Scripts
 
-Run from the task working directory, or call scripts with absolute paths:
+依赖：Python 3、Pillow；渲染阶段需要 PhotoCraft CLI（或使用 MCP 导出到同一 `raw/` 目录）。以下命令在 Skill 目录执行；若当前目录是任务目录，把 `scripts/...` 换成 `<skill-dir>/scripts/...`：
 
 ```bash
 python3 scripts/inspect_psd.py --psd <source.psd> --out task/psd_info.json
@@ -73,6 +73,7 @@ Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--
 - `references/language-rules.md` — 12-language break guidance, known pitfalls, font warnings, Mivo escalation.
 - `references/photocraft.md` — PhotoCraft CLI/MCP patterns, memory flags, coordinate semantics.
 - `references/figma-handoff.md` — page authorization gate, component structure, stale-ID rule.
+- `examples/xmas-2026/compose.json` — 750x586、12 语言固定框合成配置参考。
 
 ## Output expectations
 

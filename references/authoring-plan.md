@@ -89,6 +89,8 @@ Layer references can be an integer ID, a numeric string, a unique layer name, or
 
 ## Checks before rendering
 
+在 Skill 目录执行以下命令，或把 `scripts/...` 换成 `<skill-dir>/scripts/...`：
+
 ```bash
 python3 scripts/render_plan.py \
   --plan task/plan.json \
