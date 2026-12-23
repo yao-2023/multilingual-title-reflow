@@ -307,6 +307,120 @@ class PipelineTests(unittest.TestCase):
             centers = [gap["center"] for gap in payload["gaps"]]
             self.assertTrue(any(120 <= center <= 130 for center in centers))
 
+    def test_validate_layers_checks_underlay_integrity_and_subtitle_fit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "out-layers"
+            out.mkdir()
+
+            def solid(name, size, boxes=None):
+                path = out / name
+                if boxes is None:
+                    image = Image.new("RGBA", size, (255, 255, 255, 255))
+                else:
+                    image = Image.new("RGBA", size, (0, 0, 0, 0))
+                    for box in boxes:
+                        image.paste((255, 255, 255, 255), box)
+                image.save(path)
+
+            main = Image.new("RGBA", (400, 200), (255, 255, 255, 255))
+            main.paste((255, 255, 255, 0), (140, 40, 240, 140))
+            main.save(out / "xx-main@2x.png")
+            main.resize((200, 100)).save(out / "xx-main.png")
+            solid("xx-deco@2x.png", (100, 100))
+            solid("xx-deco.png", (50, 50))
+            solid("xx-sub@2x.png", (400, 160), [(0, 0, 400, 60), (0, 100, 400, 160)])
+            solid("xx-sub.png", (200, 80), [(0, 0, 200, 30), (0, 50, 200, 80)])
+            solid("xx-bg@2x.png", (420, 172))
+            solid("xx-bg.png", (210, 86))
+
+            manifest = {
+                "schema_version": 2,
+                "frame": {"width": 750, "height": 586},
+                "languages": {
+                    "xx": {
+                        "subtitle_lines": 2,
+                        "layers": [
+                            {
+                                "slug": "main-title",
+                                "name": "主标题",
+                                "x": 10,
+                                "y": 10,
+                                "w": 200,
+                                "h": 100,
+                                "file": "xx-main.png",
+                                "file_2x": "xx-main@2x.png",
+                            },
+                            {
+                                "slug": "title-deco",
+                                "name": "标题装饰 / 星点 1",
+                                "x": 80,
+                                "y": 30,
+                                "w": 50,
+                                "h": 50,
+                                "file": "xx-deco.png",
+                                "file_2x": "xx-deco@2x.png",
+                            },
+                            {
+                                "slug": "subtitle-text",
+                                "name": "副标题 / 文字",
+                                "x": 10,
+                                "y": 130,
+                                "w": 200,
+                                "h": 80,
+                                "file": "xx-sub.png",
+                                "file_2x": "xx-sub@2x.png",
+                            },
+                            {
+                                "slug": "subtitle-bg",
+                                "name": "副标题 / 底",
+                                "x": 5,
+                                "y": 125,
+                                "w": 210,
+                                "h": 86,
+                                "file": "xx-bg.png",
+                                "file_2x": "xx-bg@2x.png",
+                            },
+                        ],
+                    }
+                },
+            }
+            manifest_path = out / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            report_path = out / "layers-validation-report.json"
+
+            bad = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                report_path,
+            )
+            self.assertNotEqual(bad.returncode, 0)
+            errors = json.loads(report_path.read_text())["errors"]
+            self.assertTrue(any("underlying main title" in error for error in errors), errors)
+            self.assertTrue(any("height too tight" in error for error in errors), errors)
+
+            solid("xx-main@2x.png", (400, 200))
+            solid("xx-main.png", (200, 100))
+            solid("xx-bg@2x.png", (420, 220))
+            solid("xx-bg.png", (210, 110))
+            manifest["languages"]["xx"]["layers"][3]["h"] = 110
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            good = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                report_path,
+            )
+            self.assertEqual(good.returncode, 0, good.stderr + good.stdout)
+
+
     def test_validate_layers_checks_tight_bbox_and_outer_glow(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

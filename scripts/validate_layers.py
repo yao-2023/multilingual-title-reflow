@@ -5,7 +5,93 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
+
+
+def load_alpha(layer, layers_dir):
+    path = layers_dir / str(layer.get("file_2x", ""))
+    if not path.is_file():
+        return None
+    return np.array(Image.open(path).convert("RGBA"))[..., 3]
+
+
+def frame_alpha_canvas(layer, layers_dir, frame_w, frame_h):
+    alpha = load_alpha(layer, layers_dir)
+    if alpha is None:
+        return None
+    canvas = np.zeros((frame_h * 2, frame_w * 2), dtype=np.uint8)
+    x = int(round(float(layer.get("x", 0)) * 2))
+    y = int(round(float(layer.get("y", 0)) * 2))
+    target_w = max(1, int(round(float(layer.get("w", 0)) * 2)))
+    target_h = max(1, int(round(float(layer.get("h", 0)) * 2)))
+    image = Image.fromarray(alpha)
+    if image.size != (target_w, target_h):
+        image = image.resize((target_w, target_h))
+    arr = np.array(image)
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(canvas.shape[1], x + arr.shape[1]), min(canvas.shape[0], y + arr.shape[0])
+    if x1 > x0 and y1 > y0:
+        canvas[y0:y1, x0:x1] = arr[y0 - y:y1 - y, x0 - x:x1 - x]
+    return canvas
+
+
+def decoration_underlay_errors(main_layer, deco_layer, layers_dir, frame_w, frame_h):
+    main_canvas = frame_alpha_canvas(main_layer, layers_dir, frame_w, frame_h)
+    deco_canvas = frame_alpha_canvas(deco_layer, layers_dir, frame_w, frame_h)
+    if main_canvas is None or deco_canvas is None:
+        return []
+    deco_mask = deco_canvas > 50
+    total = int(deco_mask.sum())
+    if total == 0:
+        return []
+    main_mask = main_canvas > 20
+    dilated = np.array(
+        Image.fromarray((main_mask.astype(np.uint8) * 255)).filter(ImageFilter.MaxFilter(15))
+    ) > 0
+    near_ratio = float((deco_mask & dilated).sum()) / total
+    if near_ratio < 0.2:
+        return []
+    coverage = float((deco_mask & main_mask).sum()) / total
+    if coverage < 0.15:
+        return [
+            f"{deco_layer.get('name', 'decoration')}: decoration overlaps main title but underlying main title is incomplete (coverage={coverage:.2f})"
+        ]
+    return []
+
+
+def subtitle_fit_errors(text_layer, bg_layer, info, layers_dir):
+    errors = []
+    if bg_layer is not None and bg_layer.get("name") != "副标题 / 底":
+        errors.append(f"{bg_layer.get('slug', 'subtitle-bg')}: subtitle background must be named '副标题 / 底'")
+    if text_layer is None or bg_layer is None:
+        return errors
+    tx, ty, tw, th = [float(text_layer.get(k, 0)) for k in ("x", "y", "w", "h")]
+    bx, by, bw, bh = [float(bg_layer.get(k, 0)) for k in ("x", "y", "w", "h")]
+    if bx > tx + 0.5 or by > ty + 0.5 or bx + bw < tx + tw - 0.5 or by + bh < ty + th - 0.5:
+        errors.append("subtitle background does not contain subtitle text")
+    if bg_layer.get("requires_regeneration") or info.get("subtitle_background_requires_regeneration"):
+        errors.append("subtitle background requires regeneration with Mivo")
+    alpha = load_alpha(text_layer, layers_dir)
+    detected_lines = 0
+    if alpha is not None:
+        rows = (alpha > 40).any(axis=1)
+        run = 0
+        for value in rows:
+            if value:
+                run += 1
+            else:
+                if run >= 8:
+                    detected_lines += 1
+                run = 0
+        if run >= 8:
+            detected_lines += 1
+    declared_lines = int(info.get("subtitle_lines", 0) or 0)
+    lines = max(detected_lines, declared_lines)
+    if lines >= 2 and bh < th * 1.15:
+        errors.append(
+            f"subtitle background height too tight for {lines}-line subtitle (bg={bh:g}, text={th:g}); regenerate with Mivo"
+        )
+    return errors
 
 
 def main():
@@ -75,6 +161,20 @@ def main():
                         lang_errors.append(
                             f"main-title: outer glow not stripped (low={low:.3f}, solid={solid:.3f})"
                         )
+        layers_by_name = {layer.get("name"): layer for layer in layers}
+        main_layer = layers_by_name.get("主标题")
+        if main_layer is not None:
+            for layer in layers:
+                if str(layer.get("name", "")).startswith("标题装饰 /"):
+                    lang_errors.extend(
+                        decoration_underlay_errors(main_layer, layer, layers_dir, frame_w, frame_h)
+                    )
+        subtitle_bg = layers_by_name.get("副标题 / 底")
+        if subtitle_bg is None:
+            subtitle_bg = layers_by_name.get("副标题底")
+        lang_errors.extend(
+            subtitle_fit_errors(layers_by_name.get("副标题 / 文字"), subtitle_bg, info, layers_dir)
+        )
         language_reports[code] = {
             "ok": not lang_errors,
             "layer_count": len(layers),

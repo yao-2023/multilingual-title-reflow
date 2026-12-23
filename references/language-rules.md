@@ -2,6 +2,15 @@
 
 These rules are starting points, not a substitute for looking at the rendered result. The breaks below were visually checked on the 2026 Christmas PSD at a 750x586 prototype frame; re-check them whenever copy, font, frame size, or language set changes.
 
+## Required pipeline order
+
+1. From the source PSD, export separate layers first: decorations, main title, subtitle text, subtitle background. Decorations are images/text that can be removed without changing the meaning (Heartopia script logo, sparkles, stickers, icons). Never erase/punch a decoration-shaped hole from the main or subtitle layer underneath; the underlying layer must stay complete.
+2. Strip baked outer glow from the main title (and subtitle text): keep the solid glyph edge, stroke, 3D side and ~1px anti-aliasing; move glow to a separate layer or Figma effect.
+3. Reflow the main title by the language rules below; when a title is connected script/flat raster/missing font with no clean cut, regenerate a two-line main title with Mivo (`banana3`) and validate copy and glyphs.
+4. Decide whether the subtitle is too long for one line; if so, reflow it by the language rules (Thai word segmentation, no split words, no orphan single word). Keep subtitle text and subtitle background as separate layers.
+5. Verify the subtitle background still fits the reflowed subtitle height with its original padding. If it does not fit, regenerate the subtitle background with Mivo (`banana3`) and re-check.
+6. Compose into the same fixed-size frame per language, validate, then assemble in the authorized Figma page only.
+
 ## Universal rules
 
 - Main title first: split at a semantic phrase boundary, never inside a word, and keep diacritics attached to their base letter.
@@ -34,6 +43,11 @@ These rules are starting points, not a substitute for looking at the rendered re
 | FR | `Célébrons` / `la nouvelle année` | `·Fêtons le Carnaval` / `des vœux d'hiver à Heartopia·` | Flat cut at x≈801. Original subtitle used an overlay shape for `œ`; retyping Unicode `œ` worked in the prototype but must be rechecked. |
 
 ## Script-specific notes
+
+### Subtitle wrapping and background fit
+
+- Check whether the subtitle fits on one line at the target frame width before wrapping. If it needs two lines, break at a semantic phrase boundary using that language's rules; never break inside a word or leave a one-word orphan line unless the design calls for it.
+- The subtitle background is a separate layer. After wrapping, its height must still fully contain the subtitle text with the original padding. If the background is too short or too narrow, regenerate it with Mivo (`banana3`) instead of scaling/cramming the text into the old background.
 
 ### Thai
 
