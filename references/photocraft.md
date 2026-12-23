@@ -58,6 +58,7 @@ Commands used by the workflow:
 | Command | Purpose |
 | --- | --- |
 | `layer.setProps` | Show/hide layers (`{"layer": id, "visible": bool}`) |
+| `layer.setEffectsVisible` | Toggle a layer effect, e.g. disable Outer Glow (`{"layer": id, "index": 0, "visible": false}`) |
 | `layer.translate` | Move a layer or group by `dx`/`dy` |
 | `type.edit` | Replace a Type layer's copy; include `\n` for line breaks |
 | `type.setStyle` | Center-align an edited text layer |

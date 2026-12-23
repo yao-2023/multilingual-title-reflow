@@ -5,7 +5,7 @@ These rules are starting points, not a substitute for looking at the rendered re
 ## Required pipeline order
 
 1. From the source PSD, export separate layers first: decorations, main title, subtitle text, subtitle background. Decorations are images/text that can be removed without changing the meaning (Heartopia script logo, sparkles, stickers, icons). Never erase/punch a decoration-shaped hole from the main or subtitle layer underneath; the underlying layer must stay complete.
-2. Strip baked outer glow from the main title (and subtitle text): keep the solid glyph edge, stroke, 3D side and ~1px anti-aliasing; move glow to a separate layer or Figma effect.
+2. Disable outer glow with PhotoCraft `layer.setEffectsVisible` on the title/subtitle layer effects (turn off Outer Glow); do not alpha-strip in code if the effect exists. Ask the user if the source has merged/flattened glow.
 3. Reflow the main title by the language rules below; when a title is connected script/flat raster/missing font with no clean cut, regenerate a two-line main title with Mivo (`banana3`) and validate copy and glyphs.
 4. Decide whether the subtitle is too long for one line; if so, reflow it by the language rules (Thai word segmentation, no split words, no orphan single word). Keep subtitle text and subtitle background as separate layers.
 5. Verify the subtitle background still fits the reflowed subtitle height with its original padding. If it does not fit, regenerate the subtitle background with Mivo (`banana3`) and re-check.
@@ -17,7 +17,7 @@ These rules are starting points, not a substitute for looking at the rendered re
 - Do not preserve a PC one-line break by shrinking text until it becomes tiny. Use the available frame and make the title readable.
 - Mobile titles must be reflowed into multiple lines by default. If a Latin title is a connected script or flat raster with no clean cut, regenerate it as a two-line title with Mivo (banana3) instead of leaving it single-line.
 - Keep main title, decorative text/images (brand logo, sparkles, icons), subtitle text and subtitle background as separate layers.
-- Strip baked outer glow from the main title and subtitle text layers: keep the solid glyph edge/stroke/3D side and a 1px anti-aliased ring, drop the soft low-alpha halo so line spacing remains adjustable in Figma. If glow is wanted, make it a separate layer or Figma effect.
+- Disable outer glow through PhotoCraft layer effects (`layer.setEffectsVisible`, turning off the `Outer Glow` item) before exporting the main title and subtitle text; do not alpha-strip in code when the effect exists as a separate layer style. Only when the source has the glow merged into pixels/smart object, stop and ask the user to decide. Keep the solid glyph edge/stroke/3D side and a 1px anti-aliased edge. If glow is wanted, make it a separate layer or Figma effect.
 - Apply the same decoration split and naming to every authorized page and every language variant; do not stop at the test page or one language.
 - Keep punctuation with the adjacent word. Avoid a one-word orphan line unless the design intentionally uses it.
 - All languages must use the same fixed frame size. Never make a larger frame for one language.

@@ -51,7 +51,7 @@ On the authorized page only:
 
 The main title layer must not bake in the soft outer glow from the PC artwork. A baked glow moves with the raster layer and makes line spacing / line adjustments impossible in Figma.
 
-- Separate the solid lettering (fill, stroke, 3D side, hard edge) from the low-alpha outer glow by alpha: keep the solid glyph/edge plus a 1px anti-aliased ring, and drop the wider soft halo. A typical threshold is solid alpha >= 190 with a 1px ring down to alpha ~80; verify per artwork instead of assuming one threshold.
+- First check the PSD layer effects in PhotoCraft. When `Outer Glow` is a separate layer effect (for example on the title group), disable it with `layer.setEffectsVisible` (`index` of the Outer Glow item, `visible:false`) and export; do not alpha-strip in code. If the effect is merged into pixels/smart object and cannot be toggled, stop and ask the user for a decision.
 - Do not use distance-based broad masks that erase glyph edges; check that the main title's bbox matches the solid lettering and that no letter, diacritic, or connected stroke is missing.
 - Apply the same cleanup to the subtitle text layer so it stays movable. If the design needs a glow, create it as a separate layer or a Figma effect; never leave it baked into the text raster.
 - Audit the resulting layer: low-alpha (<64) pixel share should be small (under ~8%) and solid (>=190) share high (over ~80%); visually inspect every language at full resolution.
