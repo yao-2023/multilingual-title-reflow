@@ -27,6 +27,8 @@ Before touching Figma, confirm all of the following:
 
 ## Component structure
 
+Decoration test before splitting: a decoration is an image or text element that can be removed without changing the meaning of the main title or subtitle; it exists only for visual richness. Cover or remove the candidate and check whether the remaining copy still expresses the same meaning. If yes, split it into its own layer. If removing it changes the wording or meaning, it is main/subtitle copy and must stay. The same artwork can contain both a brand name inside the title copy and an additional handwritten brand script: keep the copy, split the extra script. Mivo outputs that bake decorations into the title must be split or regenerated before handoff.
+
 On the authorized page only:
 
 - Create one component set for the language variants.
