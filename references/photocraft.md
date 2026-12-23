@@ -20,6 +20,17 @@ photocraft-cli info --compact --approve-high-memory /path/to/source.psd
 
 Cache the JSON as `psd_info.json` and reuse it for planning and validation. The 971 MB reference PSD reported roughly 1.52 GB required memory against a 16 GB machine, so avoid unnecessary repeated opens.
 
+### When the full PSD exceeds the hard memory budget
+
+PhotoCraft rejects imports above its hard pixel-memory budget (observed around 1.86 GB). A 1920x1080 PSD can still exceed this if it contains many large layers. In that case:
+
+1. Do not modify the source PSD. Create a per-language working copy containing only that top-level language group (for example with `psd-tools`) under the task directory.
+2. Inspect each working copy with PhotoCraft and save its own `{code}-info.json`.
+3. Run the plan per language with the matching working PSD and info JSON. Layer IDs belong to that working copy; do not reuse IDs across copies.
+4. Keep the per-language raw outputs in one `raw/` directory and merge the manifest or use separate plan files.
+
+This memory split is a transport workaround only; the layer operations still run through PhotoCraft.
+
 Useful fields in the tree:
 
 - `id`, `name`, `kind`, `visible`, `bounds`
@@ -64,6 +75,7 @@ Each pass starts from the original PSD and exports the full transparent canvas. 
 - Raw renders are full-canvas transparent PNGs (for example 1920x1080), not cropped title images.
 - `compose_frames.py` crops by the alpha bounding box.
 - `split_vertical.cut_x` is an absolute X coordinate on the full raw canvas, not a coordinate inside the cropped title. Validate it against the alpha bounds.
+- Before using a cut, exclude separate decoration layers (for example a handwritten brand script) from the alpha analysis and verify there is a clean empty column at the cut. A gap in only the lower band can still slice tall letters or swashes.
 - Check that a flat cut does not slice through a glyph or glow; crop-trimming will not fix a bad cut.
 
 ## Warnings and failure checks

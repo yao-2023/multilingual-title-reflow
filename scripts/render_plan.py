@@ -362,12 +362,25 @@ def main():
 
     raw_dir = Path(args.raw_dir).expanduser()
     raw_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = raw_dir / "render-manifest.json"
     manifest = {
         "schema_version": 1,
         "psd": str(psd),
         "plan": str(Path(args.plan)),
         "passes": [],
     }
+    if manifest_path.is_file():
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as handle:
+                existing = json.load(handle)
+            if isinstance(existing, dict) and isinstance(existing.get("passes"), list):
+                manifest = existing
+                manifest["psd"] = str(psd)
+                manifest["plan"] = str(Path(args.plan))
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    new_passes = []
 
     for code in selected:
         for pass_spec in compiled[code]:
@@ -380,11 +393,13 @@ def main():
             result = run_pass(
                 cli, psd, output_path, pass_spec["commands"], args.timeout
             )
-            manifest["passes"].append(
+            new_passes.append(
                 {
                     "language": code,
                     "name": pass_spec["name"],
                     "output": pass_spec["output"],
+                    "psd": str(psd),
+                    "plan": str(Path(args.plan)),
                     "command_count": len(pass_spec["commands"]),
                     **result,
                 }
@@ -392,7 +407,12 @@ def main():
             for warning in result["warnings"]:
                 print(f"  warning: {warning}")
 
-    manifest_path = raw_dir / "render-manifest.json"
+    merged = {}
+    for item in manifest.get("passes", []):
+        merged[(item.get("language"), item.get("name"))] = item
+    for item in new_passes:
+        merged[(item.get("language"), item.get("name"))] = item
+    manifest["passes"] = list(merged.values())
     with open(manifest_path, "w", encoding="utf-8") as handle:
         json.dump(manifest, handle, ensure_ascii=False, indent=2)
     print(f"Wrote {manifest_path}")

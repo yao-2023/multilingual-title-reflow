@@ -32,8 +32,8 @@ description: "当用户说“修改竖版标题字”时触发；将 PC 端多�
 
 ## Workflow
 
-1. **检查 PSD**：运行 `scripts/inspect_psd.py` 缓存 `psd_info.json`。先判断可行性：标题是 `Type` 文字、可移动字母/词组，还是扁平栅格；记录缺失字体和特殊叠加层。
-2. **写语言计划**：按 `references/language-rules.md` 决定每种语言的主副标题换行；按 `references/authoring-plan.md` 写 `plan.json`，显式记录显隐、位移、改字命令。
+1. **检查 PSD**：运行 `scripts/inspect_psd.py` 缓存 `psd_info.json`。先判断可行性：标题是 `Type` 文字、可移动字母/词组，还是扁平栅格；记录缺失字体和特殊叠加层。若整份 PSD 超过 PhotoCraft 内存上限，按语言拆工作副本后逐语言检查，源 PSD 不动。
+2. **写语言计划**：按 `references/language-rules.md` 决定每种语言的主副标题换行；按 `references/authoring-plan.md` 写 `plan.json`，显式记录显隐、位移、改字命令。栅格主标题先用 `scripts/find_title_cuts.py` 找干净竖向空隙，再决定是否可拆两行。
 3. **渲染原始层**：用 `scripts/render_plan.py` 通过 PhotoCraft 为每种语言导出 title/subtitle 透明 PNG；先 `--dry-run` 看命令。
 4. **合成固定框**：用 `scripts/compose_frames.py` 将每种语言放进完全相同的 frame，输出 1x/2x、预览图、contact sheet 与 manifest。
 5. **本地验收**：用 `scripts/validate_outputs.py` 检查尺寸、透明底、越界、重复语言和文件完整性；逐语言看预览，尤其是变音符号、泰文/日文/韩文断行、字体回退。
@@ -55,6 +55,9 @@ python3 scripts/compose_frames.py \
 
 python3 scripts/validate_outputs.py \
   --spec task/compose.json --out task/out
+
+python3 scripts/find_title_cuts.py \
+  --image task/raw/es-title-raw.png --exclude 1145,713,410,115
 ```
 
 One-command runner:

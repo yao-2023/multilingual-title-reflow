@@ -51,6 +51,16 @@ Keep `œ` as a single Unicode character when editing text, and verify the font r
 
 If the main title is a flattened smart object or connected shape, a clean character split may be impossible. Keep it single-line when possible. If the user requires a keyword change, mark it as a regeneration task rather than pretending it is editable text.
 
+### Connected script / swash titles
+
+Stylized Latin, Cyrillic, and CJK titles may have long swashes connecting words. A visible space in the lower half is not proof of a clean vertical cut: tall letters, descenders, or a separate handwritten brand script can cross the cut line.
+
+- Exclude separate decoration bboxes (for example a `Heartopia` script) from the alpha analysis.
+- Check the full title alpha column at the proposed cut; require a contiguous empty column run wide enough for the split.
+- An empty column is not automatically a word boundary; map the candidate cut back to the actual title copy before using it.
+- If no clean gap exists, keep the title single-line or regenerate it with Mivo after approval. Do not slice through connected glyphs just to force two lines.
+- A title that is technically a `Type` layer is not safely editable if its font is missing and the fallback changes width or shape.
+
 ## Editable-title escalation with Mivo
 
 Use Mivo only when the user requires a main-title copy change that cannot be done with PSD text or movable letter layers.

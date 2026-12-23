@@ -52,6 +52,8 @@
 
 `group` must be a top-level language group. Every pass runs against the original PSD in isolation, so one pass cannot leak visibility changes into another.
 
+When a large PSD is split into per-language working copies because of PhotoCraft memory limits, run one plan per working copy and pass that copy's matching `info-json`. Layer IDs are only valid for the copy they came from.
+
 The layer names above illustrate the schema only; inspect the actual PSD tree before copying any visibility list.
 
 ## Visibility order

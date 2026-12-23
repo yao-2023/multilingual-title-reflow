@@ -285,6 +285,28 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(out_path.is_file())
             self.assertIn("Editable Type layers: 1", result.stdout)
 
+    def test_find_title_cuts_ignores_excluded_decoration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            title = root / "title.png"
+            image = Image.new("RGBA", (300, 100), (0, 0, 0, 0))
+            image.paste((255, 255, 255, 255), (20, 30, 100, 80))
+            image.paste((255, 255, 255, 255), (150, 30, 260, 80))
+            image.paste((255, 255, 255, 255), (90, 5, 190, 20))
+            image.save(title)
+            result = run_script(
+                "find_title_cuts.py",
+                "--image",
+                title,
+                "--exclude",
+                "90,5,100,15",
+                "--json",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            payload = json.loads(result.stdout)
+            centers = [gap["center"] for gap in payload["gaps"]]
+            self.assertTrue(any(120 <= center <= 130 for center in centers))
+
 
 if __name__ == "__main__":
     unittest.main()
