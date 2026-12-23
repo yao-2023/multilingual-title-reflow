@@ -8,6 +8,8 @@ These rules are starting points, not a substitute for looking at the rendered re
 - Do not preserve a PC one-line break by shrinking text until it becomes tiny. Use the available frame and make the title readable.
 - Mobile titles must be reflowed into multiple lines by default. If a Latin title is a connected script or flat raster with no clean cut, regenerate it as a two-line title with Mivo (banana3) instead of leaving it single-line.
 - Keep main title, decorative text/images (brand logo, sparkles, icons), subtitle text and subtitle background as separate layers.
+- Strip baked outer glow from the main title and subtitle text layers: keep the solid glyph edge/stroke/3D side and a 1px anti-aliased ring, drop the soft low-alpha halo so line spacing remains adjustable in Figma. If glow is wanted, make it a separate layer or Figma effect.
+- Apply the same decoration split and naming to every authorized page and every language variant; do not stop at the test page or one language.
 - Keep punctuation with the adjacent word. Avoid a one-word orphan line unless the design intentionally uses it.
 - All languages must use the same fixed frame size. Never make a larger frame for one language.
 - Keep main title and subtitle as separate layers inside the frame.

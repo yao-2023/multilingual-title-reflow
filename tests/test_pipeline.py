@@ -307,6 +307,119 @@ class PipelineTests(unittest.TestCase):
             centers = [gap["center"] for gap in payload["gaps"]]
             self.assertTrue(any(120 <= center <= 130 for center in centers))
 
+    def test_validate_layers_checks_tight_bbox_and_outer_glow(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "out-layers"
+            out.mkdir()
+            for name, size in (
+                ("main", (200, 100)),
+                ("star", (50, 50)),
+                ("sub", (100, 40)),
+            ):
+                write_png(out / f"xx-{name}@2x.png", size, [(0, 0, *size)])
+                write_png(
+                    out / f"xx-{name}.png",
+                    (size[0] // 2, size[1] // 2),
+                    [(0, 0, size[0] // 2, size[1] // 2)],
+                )
+            manifest = {
+                "schema_version": 2,
+                "frame": {"width": 750, "height": 586},
+                "languages": {
+                    "xx": {
+                        "layers": [
+                            {
+                                "slug": "main-title",
+                                "name": "主标题",
+                                "x": 10,
+                                "y": 10,
+                                "w": 100,
+                                "h": 50,
+                                "file": "xx-main.png",
+                                "file_2x": "xx-main@2x.png",
+                            },
+                            {
+                                "slug": "title-star-1",
+                                "name": "标题装饰 / 星点 1",
+                                "x": 120,
+                                "y": 10,
+                                "w": 25,
+                                "h": 25,
+                                "file": "xx-star.png",
+                                "file_2x": "xx-star@2x.png",
+                            },
+                            {
+                                "slug": "subtitle-text",
+                                "name": "副标题 / 文字",
+                                "x": 10,
+                                "y": 80,
+                                "w": 50,
+                                "h": 20,
+                                "file": "xx-sub.png",
+                                "file_2x": "xx-sub@2x.png",
+                            },
+                        ]
+                    }
+                },
+            }
+            manifest_path = out / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            ok = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                out / "layers-validation-report.json",
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr + ok.stdout)
+            self.assertTrue(
+                json.loads((out / "layers-validation-report.json").read_text())["ok"]
+            )
+
+            glow = Image.new("RGBA", (200, 100), (61, 114, 203, 30))
+            glow.paste((255, 255, 255, 255), (40, 20, 160, 80))
+            glow.save(out / "xx-main@2x.png")
+            failed = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                out / "layers-validation-report.json",
+            )
+            self.assertNotEqual(failed.returncode, 0)
+            report = json.loads(
+                (out / "layers-validation-report.json").read_text()
+            )
+            self.assertTrue(
+                any("outer glow" in error for error in report["errors"]),
+                report["errors"],
+            )
+
+            write_png(out / "xx-main@2x.png", (200, 100), [(10, 10, 190, 90)])
+            non_tight = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                out / "layers-validation-report.json",
+            )
+            self.assertNotEqual(non_tight.returncode, 0)
+            report = json.loads(
+                (out / "layers-validation-report.json").read_text()
+            )
+            self.assertTrue(
+                any("not tight" in error for error in report["errors"]),
+                report["errors"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

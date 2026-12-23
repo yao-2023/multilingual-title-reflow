@@ -22,7 +22,7 @@ Before touching Figma, confirm all of the following:
 2. The user has seen the local previews or contact sheet and approved placement.
 3. The exact target page link/node is present in the current request.
 4. The planned frame dimensions are identical for every language.
-5. The main title and subtitle remain separate layers inside each fixed frame.
+5. The main title and subtitle remain separate layers inside each fixed frame; main title/subtitle text has no baked outer glow; every decoration is a tight-alpha independent layer.
 6. No existing master, instance, or unrelated page needs to be moved or edited.
 
 ## Component structure
@@ -31,21 +31,41 @@ Decoration test before splitting: a decoration is an image or text element that 
 
 On the authorized page only:
 
+- Process every authorized page and every language variant with the same rules. When the user authorizes multiple pages or all languages, do not stop after splitting only the test page or one language.
 - Create one component set for the language variants.
 - Keep every variant at the same fixed frame size.
 - Name variants by language code.
 - Keep these child layers separate inside each 750×586 variant, bottom to top:
-  - `主标题` — main title artwork only.
-  - `标题装饰 / 星点纹理` — clipped sparkle/glow/texture overlay when it contributes visible pixels.
-  - `标题装饰 / 图标` — separate icon/smart object inside the title (for example KR `图层 1105`).
-  - `标题装饰 / Heartopia Logo` — decorative brand logo/script, separated from the title.
-  - `副标题 / 底` — subtitle background plate/glow/decorations, no text.
-  - `副标题 / 文字` — subtitle text only.
+  - `主标题` — main title artwork only, with outer glow stripped.
+  - `标题装饰 / <类型>` — one independent layer per decoration, named consistently across language variants: for example `标题装饰 / 鹿`, `标题装饰 / 圣诞棒`, `标题装饰 / 星点 1`, `标题装饰 / 星星`, `标题装饰 / Heartopia Logo`, `标题装饰 / 图标`. Use the actual decoration names present in that language.
+  - `副标题 / 底` — subtitle background plate/glow/decorations, no text (only when the source actually has a subtitle background; never invent one).
+  - `副标题 / 文字` — subtitle text only, with outer glow stripped.
 - Only create decoration layers that actually exist for that language; never leave an empty layer.
 - Crop each decoration layer to its own tight alpha bbox and place it at its scaled offset inside the fixed frame. Never reuse the main-title or combined-title bounding box for a decoration layer; a full-frame transparent rectangle makes the decoration impossible to select or move independently in Figma.
 - Keep all layer rectangles fully inside the fixed variant frame, with non-empty image fills, and verify each layer's geometry against the local manifest.
+- Preserve existing variant component IDs, variant names/properties, and the component set position/size when rebuilding children.
 - Place new work where the user requested; do not rearrange unrelated existing designs.
 - Record the created node IDs and verify the resulting page. If a write fails or looks wrong, stop and report; do not repair it by editing another page.
+
+## Main title outer glow
+
+The main title layer must not bake in the soft outer glow from the PC artwork. A baked glow moves with the raster layer and makes line spacing / line adjustments impossible in Figma.
+
+- Separate the solid lettering (fill, stroke, 3D side, hard edge) from the low-alpha outer glow by alpha: keep the solid glyph/edge plus a 1px anti-aliased ring, and drop the wider soft halo. A typical threshold is solid alpha >= 190 with a 1px ring down to alpha ~80; verify per artwork instead of assuming one threshold.
+- Do not use distance-based broad masks that erase glyph edges; check that the main title's bbox matches the solid lettering and that no letter, diacritic, or connected stroke is missing.
+- Apply the same cleanup to the subtitle text layer so it stays movable. If the design needs a glow, create it as a separate layer or a Figma effect; never leave it baked into the text raster.
+- Audit the resulting layer: low-alpha (<64) pixel share should be small (under ~8%) and solid (>=190) share high (over ~80%); visually inspect every language at full resolution.
+
+## Audit gate
+
+Run a read-only audit after writing and before reporting success. The audit must cover every authorized page and every language variant, not just the test page:
+
+- Re-read all pages; confirm only the authorized page/component set changed, and historical/backup/other pages keep their names and child counts.
+- Confirm variant count, IDs, names/properties, and component-set geometry are unchanged; every variant is the same fixed size (for example 750×586).
+- Confirm each variant's layer count, names, order, and geometry match the local manifest; every layer is a non-empty IMAGE fill, tight to its own alpha bbox, and fully inside the frame.
+- Confirm main title and subtitle text have no baked outer glow, and every decoration (including brand logos/scripts, icons, sparkles, stars, deer, candy, etc.) is an independent layer with language-consistent naming.
+- Confirm test pages that were not written in this run are still intact; if a pre-existing manual position differs from an older manifest, record it as a known manual drift instead of silently “fixing” it.
+- Save the audit JSON and a post-write screenshot next to the task outputs; fail the handoff if any check fails.
 
 ## Stale IDs after rollback
 
@@ -58,3 +78,4 @@ If a language required Mivo regeneration, keep the regenerated title clearly lab
 - Check every Mivo result character-by-character against the source copy (brand names, particles, endings, diacritics, CJK kana/kanji, Thai vowels/tones).
 - Reject and re-run Mivo when the copy is wrong (for example JP `ハートビア` instead of `ハートピア`, or `になる` instead of `なろう`); keep the verified PSD version until a correct regeneration is accepted.
 - When the Mivo output contains a separate Heartopia logo mark, split it into `标题装饰 / Heartopia Logo` instead of baking it into `主标题`.
+- If Mivo bakes an outer glow into the title, strip it from the text layer (or regenerate) before placement; never leave it baked into `主标题`.
