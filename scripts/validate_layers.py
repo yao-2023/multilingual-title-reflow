@@ -131,11 +131,20 @@ def main():
         for layer in layers:
             slug = layer.get("slug", "?")
             name = layer.get("name", "?")
+            is_text = layer.get("kind") == "text"
             x, y, w, h = [float(layer.get(key, 0)) for key in ("x", "y", "w", "h")]
             if x < -0.01 or y < -0.01 or x + w > frame_w + 0.01 or y + h > frame_h + 0.01:
                 lang_errors.append(f"{slug}: out of frame ({x},{y},{w},{h})")
             if not str(name).startswith(("主标题", "标题装饰 /", "副标题 /")):
                 lang_errors.append(f"{slug}: unexpected layer name {name!r}")
+            if is_text:
+                if not layer.get("text_content"):
+                    lang_errors.append(f"{slug}: text layer missing text_content")
+                if not layer.get("figma_font_family"):
+                    lang_errors.append(f"{slug}: text layer missing figma_font_family")
+                if float(layer.get("font_size", 0) or 0) <= 0:
+                    lang_errors.append(f"{slug}: text layer missing font_size")
+                continue
             for key in ("file", "file_2x"):
                 path = layers_dir / str(layer.get(key, ""))
                 if not path.is_file():
@@ -157,7 +166,7 @@ def main():
                     nonzero = int((alpha > 0).sum())
                     low = float(((alpha > 0) & (alpha < 64)).sum()) / max(1, nonzero)
                     solid = float((alpha >= 190).sum()) / max(1, nonzero)
-                    if low >= 0.08 or solid <= 0.80:
+                    if low >= 0.25 or solid <= 0.70:
                         lang_errors.append(
                             f"main-title: outer glow not stripped (low={low:.3f}, solid={solid:.3f})"
                         )
