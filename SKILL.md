@@ -20,7 +20,9 @@ description: "当用户说“修改竖版标题字”时触发；将 PC 端多�
 - Figma 只允许修改当前任务中用户明确给出的页面。其他页面、组件母版、实例、历史/备份页全部只读；不得移动母版、替换实例或把历史页当草稿区。需要跨页修改时先停下询问。
 - 不复用现成 Figma 设计稿当捷径；每个新需求都从给定源 PSD 走一遍生成流程。
 - 源 PSD 永远不覆盖。中间文件、预览、输出写到独立任务目录。
-- 主标题必须可改。PSD 是扁平位图/智能对象栅格、缺字体或连笔无法安全拆分时，不要宣称可编辑；标记 `requires_regeneration` 后自动调用 Mivo 重新生成，默认使用 `banana3` 模型，并对文案、换行、字体、光效做人工验收。
+- 主标题必须可改。PSD 是扁平位图/智能对象栅格、缺字体或连笔无法安全拆分时，不要宣称可编辑；标记 `requires_regeneration` 后自动调用 Mivo 重新生成，默认使用 `banana3` 模型，并对文案、换行、字体、光效做人工验收。Mivo 结果出现错字、漏字、改词或品牌名拼写错误时必须弃用并重跑，不能带病落版。
+- 移动端主标题默认必须换行；不能为了保留 PC 单行而把标题缩得很小。连笔/花体/栅格/缺字体导致无法安全拆分时，自动调用 Mivo 做两行重生成，而不是停留在单行。
+- 分层要求：主标题、标题上的装饰性文字/图片（品牌 Logo、星点纹理、独立图标等）、副标题文字、副标题底必须各自独立成层；副标题必须拆成「副标题 / 文字」与「副标题 / 底」两层。所有层都放进同一个固定尺寸 frame。
 - 用户说“测试”时只操作当前链接指定的页面；没给链接就只做本地生成，不写 Figma。
 
 ## Inputs
@@ -35,9 +37,9 @@ description: "当用户说“修改竖版标题字”时触发；将 PC 端多�
 1. **检查 PSD**：运行 `scripts/inspect_psd.py` 缓存 `psd_info.json`。先判断可行性：标题是 `Type` 文字、可移动字母/词组，还是扁平栅格；记录缺失字体和特殊叠加层。若整份 PSD 超过 PhotoCraft 内存上限，按语言拆工作副本后逐语言检查，源 PSD 不动。
 2. **写语言计划**：按 `references/language-rules.md` 决定每种语言的主副标题换行；按 `references/authoring-plan.md` 写 `plan.json`，显式记录显隐、位移、改字命令。栅格主标题先用 `scripts/find_title_cuts.py` 找干净竖向空隙，再决定是否可拆两行。
 3. **渲染原始层**：用 `scripts/render_plan.py` 通过 PhotoCraft 为每种语言导出 title/subtitle 透明 PNG；先 `--dry-run` 看命令。
-4. **合成固定框**：用 `scripts/compose_frames.py` 将每种语言放进完全相同的 frame，输出 1x/2x、预览图、contact sheet 与 manifest。
-5. **本地验收**：用 `scripts/validate_outputs.py` 检查尺寸、透明底、越界、重复语言和文件完整性；逐语言看预览，尤其是变音符号、泰文/日文/韩文断行、字体回退。
-6. **落 Figma**：只有用户明确授权后才执行，严格按 `references/figma-handoff.md`，只写指定页面，新建同尺寸组件变体，主副标题分层，不碰其他页面与现有母版/实例。
+4. **合成固定框**：用 `scripts/compose_frames.py`（或分层合成流程）将每种语言放进完全相同的 frame，输出 1x/2x、预览图、contact sheet 与 manifest；主标题、标题装饰、副标题文字、副标题底保持独立分层。
+5. **本地验收**：用 `scripts/validate_outputs.py` 检查尺寸、透明底、越界、重复语言和文件完整性；逐语言看预览，尤其是变音符号、泰文/日文/韩文断行、字体回退，以及每层是否非空、是否对齐。
+6. **落 Figma**：只有用户明确授权后才执行，严格按 `references/figma-handoff.md`，只写指定页面，新建同尺寸组件变体，并按 `主标题` / `标题装饰` / `副标题 / 底` / `副标题 / 文字` 分层，不碰其他页面与现有母版/实例。
 
 ## Scripts
 
@@ -80,7 +82,8 @@ Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--
 
 ## Output expectations
 
-- Every language has the same frame dimensions and separate main-title/subtitle layers.
+- Every language has the same frame dimensions; main title, decorative text/images, subtitle text and subtitle background are separate layers.
+- EN/ES/DE and other titles that cannot be safely split from the PSD are regenerated as two-line titles with Mivo (banana3) and copy-checked before placement.
 - `manifest.json` records source files, raw alpha bounds, cut positions, scales, display coordinates, and output names.
 - `validation-report.json` must pass before any Figma write.
 - Keep the generated previews/contact sheet available for the user to inspect; do not claim success without visual review.

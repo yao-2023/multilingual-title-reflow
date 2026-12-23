@@ -6,6 +6,8 @@ These rules are starting points, not a substitute for looking at the rendered re
 
 - Main title first: split at a semantic phrase boundary, never inside a word, and keep diacritics attached to their base letter.
 - Do not preserve a PC one-line break by shrinking text until it becomes tiny. Use the available frame and make the title readable.
+- Mobile titles must be reflowed into multiple lines by default. If a Latin title is a connected script or flat raster with no clean cut, regenerate it as a two-line title with Mivo (banana3) instead of leaving it single-line.
+- Keep main title, decorative text/images (brand logo, sparkles, icons), subtitle text and subtitle background as separate layers.
 - Keep punctuation with the adjacent word. Avoid a one-word orphan line unless the design intentionally uses it.
 - All languages must use the same fixed frame size. Never make a larger frame for one language.
 - Keep main title and subtitle as separate layers inside the frame.
@@ -58,7 +60,8 @@ Stylized Latin, Cyrillic, and CJK titles may have long swashes connecting words.
 - Exclude separate decoration bboxes (for example a `Heartopia` script) from the alpha analysis.
 - Check the full title alpha column at the proposed cut; require a contiguous empty column run wide enough for the split.
 - An empty column is not automatically a word boundary; map the candidate cut back to the actual title copy before using it.
-- If no clean gap exists, keep the title single-line or regenerate it with Mivo after approval. Do not slice through connected glyphs just to force two lines.
+- If no clean gap exists, regenerate it with Mivo as a two-line title (banana3) and verify the copy. Do not slice through connected glyphs just to force two lines, and do not silently leave Latin titles single-line.
+- Always separate a decorative brand logo/script from the title artwork and split subtitle text from its background.
 - A title that is technically a `Type` layer is not safely editable if its font is missing and the fallback changes width or shape.
 
 ## Editable-title escalation with Mivo

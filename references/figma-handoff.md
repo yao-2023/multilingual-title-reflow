@@ -31,7 +31,15 @@ On the authorized page only:
 
 - Create one component set for the language variants.
 - Keep every variant at the same fixed frame size.
-- Name variants by language code and keep main title/subtitle as distinct child layers.
+- Name variants by language code.
+- Keep these child layers separate inside each 750×586 variant, bottom to top:
+  - `主标题` — main title artwork only.
+  - `标题装饰 / 星点纹理` — clipped sparkle/glow/texture overlay when it contributes visible pixels.
+  - `标题装饰 / 图标` — separate icon/smart object inside the title (for example KR `图层 1105`).
+  - `标题装饰 / Heartopia Logo` — decorative brand logo/script, separated from the title.
+  - `副标题 / 底` — subtitle background plate/glow/decorations, no text.
+  - `副标题 / 文字` — subtitle text only.
+- Only create decoration layers that actually exist for that language; never leave an empty layer.
 - Place new work where the user requested; do not rearrange unrelated existing designs.
 - Record the created node IDs and verify the resulting page. If a write fails or looks wrong, stop and report; do not repair it by editing another page.
 
@@ -42,3 +50,7 @@ If the Figma file has been rolled back or restored from history, previously obse
 ## Mivo-regenerated titles
 
 If a language required Mivo regeneration, keep the regenerated title clearly labeled in the local manifest and verify it visually before placing it into the component. Do not present it as an editable PSD text layer.
+
+- Check every Mivo result character-by-character against the source copy (brand names, particles, endings, diacritics, CJK kana/kanji, Thai vowels/tones).
+- Reject and re-run Mivo when the copy is wrong (for example JP `ハートビア` instead of `ハートピア`, or `になる` instead of `なろう`); keep the verified PSD version until a correct regeneration is accepted.
+- When the Mivo output contains a separate Heartopia logo mark, split it into `标题装饰 / Heartopia Logo` instead of baking it into `主标题`.
