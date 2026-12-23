@@ -1,4 +1,4 @@
 interface:
   display_name: "多语言标题重排"
   short_description: "将多语言 PC 标题 PSD 重排为移动端固定框组件"
-  default_prompt: "当我说“修改竖版标题字”时，使用 $multilingual-title-reflow 将 PC 多语言标题 PSD 重排为移动端固定框标题组件，并且只写入我当前明确授权的 Figma 页面。"
+  default_prompt: "当我说“修改竖版标题字”时，使用 $multilingual-title-reflow 将 PC 多语言标题 PSD 重排为移动端固定框标题组件，遇到主标题问题时自动调用 Mivo（默认 banana3），并且只写入我当前明确授权的 Figma 页面。"

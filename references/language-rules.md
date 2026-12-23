@@ -63,11 +63,11 @@ Stylized Latin, Cyrillic, and CJK titles may have long swashes connecting words.
 
 ## Editable-title escalation with Mivo
 
-Use Mivo only when the user requires a main-title copy change that cannot be done with PSD text or movable letter layers.
+Use Mivo when the main title cannot be safely produced from the PSD: flat raster, missing font, connected swashes without a clean split, or a copy change that cannot be done with PSD text or movable letter layers.
 
 1. Mark the language as `requires_regeneration` in the plan notes.
-2. Ask the user before invoking Mivo; do not silently regenerate a title.
-3. Supply the source title image, exact new copy, target frame/safe area, and style references (colors, bevel/glow, stroke, decorations).
+2. Invoke Mivo automatically; do not stop to ask for permission solely because regeneration is needed. Default to the `banana3` model unless the user specifies another model.
+3. Supply the source title image, exact copy and intended line break, target frame/safe area, and style references (colors, bevel/glow, stroke, decorations). Ask for a transparent title image.
 4. Inspect the generated title at full size for spelling, diacritics, line breaks, glyph integrity, and effect consistency.
 5. Only after manual acceptance compose it into the fixed frame. A Mivo result is a reviewed replacement, not deterministic source-layer editability.
 
