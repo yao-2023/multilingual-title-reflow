@@ -22,6 +22,7 @@ description: "当用户说“修改竖版标题字”时触发；将 PC 端多�
 - 源 PSD 永远不覆盖。中间文件、预览、输出写到独立任务目录。
 - 主标题必须可改。PSD 是扁平位图/智能对象栅格、缺字体或连笔无法安全拆分时，不要宣称可编辑；标记 `requires_regeneration` 后自动调用 Mivo 重新生成，默认使用 `banana3` 模型，并对文案、换行、字体、光效做人工验收。Mivo 结果出现错字、漏字、改词或品牌名拼写错误时必须弃用并重跑，不能带病落版。
 - 主标题和需要独立调整的副标题文字层不得把外发光/柔光烘焙进去：外发光会导致 Figma 中无法按预期调整行距。先在 PhotoCraft 里检查标题组/文字层的图层效果，用 `layer.setEffectsVisible` 关闭 `Outer Glow` 等外发光效果后再导出，不要用代码按 alpha 硬抠。只有源 PSD 已把外发光合并进像素/智能对象、无法单独关闭效果时，才停下来告知用户由用户判断；需要光效时单独成层或用 Figma 效果实现。
+- 清晰度输出规范：所有 `@2x` 图层必须从 PSD/Mivo 原始分层按目标 2x 像素一次性直接重采样生成，禁止先生成 1x 再把 1x 放大成 2x；源分辨率足够时可输出 `@3x`。主标题、装饰层、副标题底都按此规则处理；副标题文字使用 Figma 可编辑 TEXT，不做栅格化或 AI 重绘。只有当用户明确要求、且方案一仍无法满足清晰度时，才启动 AI 超分/重绘作为保底，并提前向用户说明改字/风格漂移风险。
 - 移动端主标题默认必须换行；不能为了保留 PC 单行而把标题缩得很小。连笔/花体/栅格/缺字体导致无法安全拆分时，自动调用 Mivo 做两行重生成，而不是停留在单行。
 - 分层要求：主标题、标题上的装饰性文字/图片（品牌 Logo、星点纹理、独立图标等）、副标题文字、副标题底必须各自独立成层；副标题必须拆成「副标题 / 文字」与「副标题 / 底」两层。所有层都放进同一个固定尺寸 frame。每个装饰层必须按自身 alpha bbox 独立裁切；主标题重排为移动端多行后，装饰默认按方案 A——源 PSD 中的相对位置映射到新的标题边界框后落位（用户另有指定除外），不得共用主标题或合并框的整块边界；否则 Figma 中虽有名层，设计师仍无法单独选中和移动装饰。
 - 装饰独立后底层必须完整：把装饰拆成独立层时，只能从源 PSD 单独导出装饰并将其与主标题/副标题并排放置，不得从主标题或副标题图层中擦除、挖洞或裁掉装饰覆盖区域；所有装饰覆盖处下方的主标题/副标题必须保持完整像素。
@@ -45,7 +46,7 @@ description: "当用户说“修改竖版标题字”时触发；将 PC 端多�
 3. **主标题按语种换行**：按 `references/language-rules.md` 与源文案决定每种语言的换行；能无损拆分的用 `scripts/find_title_cuts.py` 找干净竖向空隙后在 PhotoCraft 切分重排，连笔/花体/扁平栅格/缺字体无法安全拆分时，自动调用 Mivo（默认 `banana3`）生成同风格的移动端两行主标题，并逐字验收拼写、变音符号、行数、字形与光效。移动端主标题默认必须换行，不能靠缩得很小保留 PC 单行。
 4. **判断副标题是否需要两行**：结合该语种规则、语义断点和可用宽度，判断副标题是否一行过长；需要时按该语言规则换行（泰文先分词，日韩/拉丁避免拆词或孤立词），不需要时保持单行。副标题文字与副标题底始终分成独立层。
 5. **校验副标题底是否匹配换行后的高度**：检查副标题底能否完整包住换行后的副标题文字并保留原有内边距/造型；不符合时自动调用 Mivo（默认 `banana3`）重新生成匹配高度与宽度的副标题底，再复验；不能把文字硬塞进不匹配的旧底图。
-6. **合成固定框并本地验收**：用分层合成流程将每种语言放进完全相同的固定尺寸 frame，输出 1x/2x、预览图、contact sheet 与 manifest；用 `scripts/validate_outputs.py` 和 `scripts/validate_layers.py` 检查尺寸、越界、空层、紧 bbox、外发光剥离、装饰与主标题重叠处底层完整性、副标题底包含与多行高度匹配。逐语言看预览，尤其检查变音符号、泰文分词、日文/韩文断行、字体回退，以及装饰拆开后底层是否完整。
+6. **合成固定框并本地验收**：用分层合成流程将每种语言放进完全相同的固定尺寸 frame，`@2x` 直接从源分层渲染而不从 1x 放大，输出 1x/2x（必要时 3x）、预览图、contact sheet 与 manifest；用 `scripts/validate_outputs.py` 和 `scripts/validate_layers.py` 检查尺寸、越界、空层、紧 bbox、外发光剥离、装饰与主标题重叠处底层完整性、副标题底包含与多行高度匹配。逐语言看预览，尤其检查变音符号、泰文分词、日文/韩文断行、字体回退，以及装饰拆开后底层是否完整。
 7. **落 Figma 组装**：只有用户明确授权后才执行，严格按 `references/figma-handoff.md`，只写指定页面，把所有语言放进同一尺寸的组件 frame，按 `主标题` / `标题装饰 / <类型>` / `副标题 / 底` / `副标题 / 文字` 独立层重新组装，不直接复制现成设计稿，不碰其他页面与现有母版/实例。所有授权页面的所有语言变体统一处理；写后执行跨页 audit，校验结构、几何、填充、主标题无外发光、副标题底适配、装饰拆分且底层完整、其他页面未变。
 
 ## Scripts
@@ -97,6 +98,7 @@ Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--
 - Every language has the same frame dimensions; main title, decorative text/images, subtitle text and subtitle background are separate layers.
 - Main title and subtitle text layers are free of baked outer glow; decorations are separate tight-alpha layers with language-consistent names across every authorized variant/page.
 - EN/ES/DE and other titles that cannot be safely split from the PSD are regenerated as two-line titles with Mivo (banana3) and copy-checked before placement.
-- `manifest.json` records source files, raw alpha bounds, cut positions, scales, display coordinates, and output names.
+- Resolution: `@2x` assets are rendered directly from full-resolution source layers (no 1x→2x upscale). If the result is still blurry after that, only use AI super-resolution/redraw when the user explicitly approves it as a fallback; never default to generative redraw of text.
+- `manifest.json` records source files, raw alpha bounds, cut positions, scales, display coordinates, output names, and whether each `@2x` layer was rendered directly from source (never upscaled from 1x).
 - `validation-report.json` and `layers-validation-report.json` must pass before any Figma write; the post-write Figma audit must also pass across every authorized page and language variant.
 - Keep the generated previews/contact sheet available for the user to inspect; do not claim success without visual review.

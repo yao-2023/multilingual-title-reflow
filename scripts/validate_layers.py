@@ -36,6 +36,14 @@ def frame_alpha_canvas(layer, layers_dir, frame_w, frame_h):
 
 
 def decoration_underlay_errors(main_layer, deco_layer, layers_dir, frame_w, frame_h):
+    mx, my, mw, mh = [float(main_layer.get(k, 0)) for k in ("x", "y", "w", "h")]
+    dx, dy, dw, dh = [float(deco_layer.get(k, 0)) for k in ("x", "y", "w", "h")]
+    ix = max(0.0, min(mx + mw, dx + dw) - max(mx, dx))
+    iy = max(0.0, min(my + mh, dy + dh) - max(my, dy))
+    # A decoration mostly outside the title box (for example a logo placed above
+    # the title) cannot prove that the title underneath was punched out.
+    if dw <= 0 or dh <= 0 or (ix * iy) / (dw * dh) < 0.6:
+        return []
     main_canvas = frame_alpha_canvas(main_layer, layers_dir, frame_w, frame_h)
     deco_canvas = frame_alpha_canvas(deco_layer, layers_dir, frame_w, frame_h)
     if main_canvas is None or deco_canvas is None:

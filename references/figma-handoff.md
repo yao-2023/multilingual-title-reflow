@@ -22,7 +22,7 @@ Before touching Figma, confirm all of the following:
 2. The user has seen the local previews or contact sheet and approved placement.
 3. The exact target page link/node is present in the current request.
 4. The planned frame dimensions are identical for every language.
-5. The main title and subtitle remain separate layers inside each fixed frame; main title/subtitle text has no baked outer glow; every decoration is a tight-alpha independent layer. Decorations were exported separately and never cut out of the main title; the main title/subtitle layers underneath the decoration stay complete (no transparent holes). The subtitle background contains the reflowed subtitle text with enough height for every line; if it did not fit, it was regenerated with Mivo (banana3) and re-validated.
+5. The main title and subtitle remain separate layers inside each fixed frame; main title/subtitle text has no baked outer glow; every decoration is a tight-alpha independent layer. Decorations were exported separately and never cut out of the main title; the main title/subtitle layers underneath the decoration stay complete (no transparent holes). The subtitle background contains the reflowed subtitle text with enough height for every line; if it did not fit, it was regenerated with Mivo (banana3) and re-validated. All `@2x` image layers must be rendered directly from the source at target 2x size, not upscaled from the 1x output.
 6. No existing master, instance, or unrelated page needs to be moved or edited.
 
 ## Component structure
@@ -66,6 +66,7 @@ Run a read-only audit after writing and before reporting success. The audit must
 - Confirm main title and subtitle text have no baked outer glow, and every decoration (including brand logos/scripts, icons, sparkles, stars, deer, candy, etc.) is an independent layer with language-consistent naming.
 - Confirm decoration layers were independently exported: the main title layer underneath each overlapping decoration remains complete with no punched-out hole, and the subtitle background fully contains the reflowed subtitle text (including two-line subtitles, regenerated with Mivo when the old background height did not fit).
 - Confirm the local layer validation report passes the underlay-integrity and subtitle-fit checks before and after handoff; fail the audit if any of these checks fail.
+- Confirm every `@2x` asset was generated directly from its source layer at 2x resolution (no 1x→2x upscale). If any layer is still soft because of source limits, flag it; do not silently run AI redraw/upscale without explicit user approval.
 - Confirm test pages that were not written in this run are still intact; if a pre-existing manual position differs from an older manifest, record it as a known manual drift instead of silently “fixing” it.
 - Save the audit JSON and a post-write screenshot next to the task outputs; fail the handoff if any check fails.
 

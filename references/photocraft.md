@@ -71,6 +71,12 @@ Each pass starts from the original PSD and exports the full transparent canvas. 
 - Keep heavy operations on the CLI path when possible; the CLI is deterministic and easier to record in a plan.
 - If the MCP is used, export raw layers into the same `raw/` directory and keep the same `compose_frames.py` pipeline.
 
+## Resolution output
+
+- Render `@2x` layer assets directly from the highest-resolution source layer (PSD raw render, Mivo 2K output) to the target 2x pixel size with a single resampling pass. Never downscale to 1x and then upscale the 1x PNG to 2x—this destroys detail and makes titles/logos look soft.
+- If the source is high enough (for example 2K Mivo output), `@3x` is allowed, but keep all languages and layers consistent in the manifest. 
+- PhotoCraft cannot invent missing raster detail; if the source layer is low-resolution, record the source limit instead of claiming extra sharpness. AI super-resolution/redraw is a user-approved fallback only.
+
 ## Coordinates and output
 
 - Raw renders are full-canvas transparent PNGs (for example 1920x1080), not cropped title images.
