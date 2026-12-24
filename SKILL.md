@@ -109,7 +109,13 @@ Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--
 - `references/language-rules.md` — 12-language break guidance, known pitfalls, font warnings, Mivo escalation.
 - `references/photocraft.md` — PhotoCraft CLI/MCP patterns, memory flags, coordinate semantics.
 - `references/figma-handoff.md` — page authorization gate, component structure, stale-ID rule.
+- `references/pitfalls.md` — 踩坑日志（按关键词搜索，不默认整份加载）。
 - `examples/xmas-2026/compose.json` — 750x586、12 语言固定框合成配置参考。
+
+## Pitfall Log
+
+- 每次修改或修复后，按 `references/pitfalls.md` 的维护规则查重并追加/更新坑点；只按关键词搜索该文件，不要整份载入上下文。
+- 每条 2–4 行，已自动校验的标 `[已校验]`；日志控制在约 80 行内，超长先合并同主题条目或把稳定规则提升到校验脚本。
 
 ## Output expectations
 
@@ -117,7 +123,7 @@ Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--
 - The main title keeps the complete PSD style stack (texture, Multiply/Overlay, clipped shapes, language-group clipped adjustment) with only Outer Glow disabled; independent decorations such as the KR icon are excluded from the title and exported separately.
 - Main title and subtitle text layers are free of baked outer glow; decorations are separate tight-alpha layers with language-consistent names across every authorized variant/page.
 - EN/ES/DE and other titles that cannot be safely split from the PSD are regenerated as two-line titles with Mivo (banana3) and copy-checked before placement.
-- Resolution: `@2x` assets are rendered directly from full-resolution source layers (no 1x→2x upscale). If the result is still blurry after that, only use AI super-resolution/redraw when the user explicitly approves it as a fallback; never default to generative redraw of text.
-- `manifest.json` records source files, raw alpha bounds, cut positions, scales, display coordinates, output names, and whether each `@2x` layer was rendered directly from source (never upscaled from 1x).
+- Resolution: `@2x` assets are rendered directly from full-resolution source layers or a fidelity-checked PhotoCraft 2x canvas; any pass that fails 2x fidelity must fall back to 1x raw and record `render_2x_rejected: true` + `render_2x_note` (no silent 1x→2x upscale). If the result is still blurry after that, only use AI super-resolution/redraw when the user explicitly approves it as a fallback; never default to generative redraw of text.
+- `manifest.json` records source files, raw alpha bounds, cut positions, scales, display coordinates, output names, and whether each `@2x` layer came from a 2x source or an explicitly documented 1x fallback.
 - `validation-report.json` and `layers-validation-report.json` must pass before any Figma write; the post-write Figma audit must also pass across every authorized page and language variant.
 - Keep the generated previews/contact sheet available for the user to inspect; do not claim success without visual review.

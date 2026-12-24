@@ -1042,6 +1042,15 @@ class PipelineTests(unittest.TestCase):
             self.assertFalse(report["ok"])
             self.assertTrue(report["structural_rows"], report)
 
+    def test_pitfall_log_stays_compact(self):
+        pitfalls = SKILL_DIR / "references" / "pitfalls.md"
+        self.assertTrue(pitfalls.is_file())
+        content = pitfalls.read_text(encoding="utf-8")
+        self.assertLessEqual(len(content.splitlines()), 80)
+        self.assertLessEqual(len(content.encode("utf-8")), 4096)
+        self.assertIn("维护规则", content)
+        self.assertIn("pitfalls.md", (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
