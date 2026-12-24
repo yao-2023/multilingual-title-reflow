@@ -70,7 +70,7 @@ For each pass, commands are generated in this order:
 
 Layer references can be an integer ID, a numeric string, a unique layer name, or a full slash path such as `ES/主标/组 6 拷贝/组 4`. Prefer IDs in a saved plan after resolving paths once. Layer IDs belong to a specific PSD; regenerate them when the source PSD changes.
 
-`render_scale` defaults to 1 only for backward compatibility. Every PSD pass that feeds a `@2x` layer (main title, subtitle background/text, Heartopia Logo, KR icon and other decorations) should set `render_scale: 2`. The final `image.imageSize` command makes PhotoCraft re-rasterize vector Shape/Smart Object layers on a 2x canvas; doing it last keeps `layer.translate`, `type.edit` and `cut_x` coordinates in the original 1x design space. `render_manifest.json` records `render_scale` for each pass.
+`render_scale` defaults to 1 only for backward compatibility. PSD passes that feed a `@2x` layer (main title, Heartopia Logo, KR icon and other vector decorations) should set `render_scale: 2` and pass `scripts/check_render_fidelity.py` against a 1x reference. The final `image.imageSize` command makes PhotoCraft re-rasterize vector Shape/Smart Object layers on a 2x canvas; doing it last keeps `layer.translate`, `type.edit` and `cut_x` coordinates in the original 1x design space. `render_manifest.json` records `render_scale` for each pass. If 2x rendering introduces structural changes (for example PhotoCraft `image.imageSize` mis-rendering a multi-path vector mask), keep the 1x raw for that pass and record `render_2x_rejected: true` plus a `render_2x_note`; do not ship the broken 2x output.
 
 ## Pass recipes
 

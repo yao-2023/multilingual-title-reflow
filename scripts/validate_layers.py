@@ -172,13 +172,16 @@ def main():
                     )
                 source_kind = layer.get("source_kind")
                 render_scale = layer.get("render_scale")
+                rejected = bool(layer.get("render_2x_rejected")) and bool(
+                    layer.get("render_2x_note")
+                )
                 if source_kind == "psd":
-                    if render_scale is None or float(render_scale) < 2:
+                    if (render_scale is None or float(render_scale) < 2) and not rejected:
                         lang_errors.append(
-                            f"{slug}: PSD layer render_scale={render_scale!r} is below 2; render a 2x PhotoCraft canvas instead of resampling 1x"
+                            f"{slug}: PSD layer render_scale={render_scale!r} is below 2; render a 2x PhotoCraft canvas instead of resampling 1x (or record render_2x_rejected + note)"
                         )
                 source_size = layer.get("source_size")
-                if source_size is not None:
+                if source_size is not None and not rejected:
                     try:
                         sw, sh = float(source_size[0]), float(source_size[1])
                     except (TypeError, ValueError, IndexError):

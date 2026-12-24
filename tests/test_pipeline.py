@@ -958,6 +958,24 @@ class PipelineTests(unittest.TestCase):
                 any("render_scale=1" in error for error in errors), errors
             )
 
+            manifest["languages"]["xx"]["layers"][0]["source_size"] = [100, 50]
+            manifest["languages"]["xx"]["layers"][0]["render_2x_rejected"] = True
+            manifest["languages"]["xx"]["layers"][0]["render_2x_note"] = "PhotoCraft vector mask bug"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            rejected = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                report_path,
+            )
+            self.assertEqual(rejected.returncode, 0, rejected.stderr + rejected.stdout)
+
+            manifest["languages"]["xx"]["layers"][0].pop("render_2x_rejected")
+            manifest["languages"]["xx"]["layers"][0].pop("render_2x_note")
+            manifest["languages"]["xx"]["layers"][0]["source_size"] = [200, 100]
             manifest["languages"]["xx"]["layers"][0]["render_scale"] = 2
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             ok = run_script(
@@ -987,6 +1005,42 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(
                 any("would upscale" in error for error in errors), errors
             )
+
+    def test_check_render_fidelity_flags_structural_regression(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            base = Image.new("RGBA", (100, 40), (81, 113, 73, 255))
+            base.paste((225, 183, 121, 255), (0, 0, 100, 4))
+            base.paste((225, 183, 121, 255), (0, 36, 100, 40))
+            base_path = root / "base.png"
+            base.save(base_path)
+            scaled_path = root / "scaled.png"
+            base.resize((200, 80), Image.Resampling.NEAREST).save(scaled_path)
+            good = run_script(
+                "check_render_fidelity.py",
+                "--base",
+                base_path,
+                "--scaled",
+                scaled_path,
+            )
+            self.assertEqual(good.returncode, 0, good.stderr + good.stdout)
+            self.assertTrue(json.loads(good.stdout)["ok"])
+
+            bad = base.resize((200, 80), Image.Resampling.NEAREST)
+            bad.paste((255, 235, 184, 255), (0, 34, 200, 40))
+            bad_path = root / "bad.png"
+            bad.save(bad_path)
+            failed = run_script(
+                "check_render_fidelity.py",
+                "--base",
+                base_path,
+                "--scaled",
+                bad_path,
+            )
+            self.assertNotEqual(failed.returncode, 0)
+            report = json.loads(failed.stdout)
+            self.assertFalse(report["ok"])
+            self.assertTrue(report["structural_rows"], report)
 
 
 if __name__ == "__main__":
