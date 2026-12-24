@@ -1051,6 +1051,15 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("维护规则", content)
         self.assertIn("pitfalls.md", (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8"))
 
+    def test_skill_description_contains_trigger_phrase(self):
+        skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+        frontmatter = skill.split("---", 2)[1]
+        description_line = next(
+            line for line in frontmatter.splitlines() if line.startswith("description:")
+        )
+        self.assertIn("修改竖版标题字", description_line)
+        self.assertIn("触发", description_line)
+
 
 if __name__ == "__main__":
     unittest.main()

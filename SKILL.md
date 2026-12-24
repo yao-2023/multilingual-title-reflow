@@ -1,6 +1,6 @@
 ---
 name: multilingual-title-reflow
-description: "当用户说“修改竖版标题字”时触发；将 PC 端多语言标题 PSD 重排为移动端固定框标题组件：处理主副标题换行、PhotoCraft 分层重排、固定尺寸输出、校验与 Figma 指定页面落版。不用于普通文案翻译、整页 UI 改版或未授权页面的设计修改。"
+description: "触发词：修改竖版标题字。当用户消息包含“修改竖版标题字”时必须触发本 Skill；将 PC 端多语言标题 PSD 重排为移动端固定框标题组件：处理主副标题换行、PhotoCraft 分层重排、固定尺寸输出、校验与 Figma 指定页面落版。不用于普通文案翻译、整页 UI 改版或未授权页面的设计修改。"
 ---
 
 # Multilingual Title Reflow
