@@ -650,10 +650,12 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(summary["style_layer_ids"], [2, 3, 4, 5, 7, 8])
             self.assertEqual(summary["excluded_layers"], [10])
             self.assertEqual(summary["disabled_effects"], 1)
+            self.assertEqual(summary["render_scale"], 2)
 
             plan = json.loads(plan_path.read_text(encoding="utf-8"))
             pass_spec = plan["languages"]["kr"]["passes"][0]
             self.assertEqual(pass_spec["role"], "title_style")
+            self.assertEqual(pass_spec["render_scale"], 2)
             self.assertEqual(pass_spec["title_group"], 2)
             self.assertEqual(pass_spec["excluded_layers"], [10])
             self.assertEqual(pass_spec["isolate_children"]["1"], [2, 11])
@@ -810,6 +812,180 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(
                 any("keeps unexpected children" in error for error in report["errors"]),
                 report["errors"],
+            )
+
+    def test_render_plan_render_scale_appends_image_size_last(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            info = {
+                "width": 100,
+                "height": 80,
+                "layers": [
+                    {
+                        "id": 1,
+                        "name": "ES",
+                        "kind": "Group",
+                        "children": [
+                            {
+                                "id": 2,
+                                "name": "logo",
+                                "kind": "Shape",
+                                "bounds": [0, 0, 10, 10],
+                            }
+                        ],
+                    }
+                ],
+            }
+            info_path = root / "psd_info.json"
+            info_path.write_text(json.dumps(info), encoding="utf-8")
+            plan = {
+                "schema_version": 1,
+                "languages": {
+                    "es": {
+                        "group": "ES",
+                        "passes": [
+                            {
+                                "name": "logo",
+                                "output": "es-logo-raw.png",
+                                "render_scale": 2,
+                                "isolate_children": {"ES": ["ES/logo"]},
+                                "commands": [
+                                    {
+                                        "cmd": "layer.translate",
+                                        "params": {"layer": 2, "dx": 5, "dy": 7},
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                },
+            }
+            plan_path = root / "plan.json"
+            plan_path.write_text(json.dumps(plan), encoding="utf-8")
+            result = run_script(
+                "render_plan.py",
+                "--plan",
+                plan_path,
+                "--info-json",
+                info_path,
+                "--raw-dir",
+                root / "raw",
+                "--dry-run",
+                "--print-commands",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            self.assertIn("render_scale=2", result.stdout)
+            self.assertIn('"cmd": "image.imageSize"', result.stdout)
+            self.assertIn('"width": 200', result.stdout)
+            self.assertIn('"height": 160', result.stdout)
+            commands_start = result.stdout.index("[")
+            commands = json.loads(result.stdout[commands_start:])
+            self.assertEqual(commands[-1]["cmd"], "image.imageSize")
+
+    def test_validate_layers_requires_2x_psd_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "out-layers"
+            out.mkdir()
+            write_png(out / "xx-main@2x.png", (200, 100), [(0, 0, 200, 100)])
+            write_png(out / "xx-main.png", (100, 50), [(0, 0, 100, 50)])
+            write_png(out / "xx-bg@2x.png", (200, 120), [(0, 0, 200, 120)])
+            write_png(out / "xx-bg.png", (100, 60), [(0, 0, 100, 60)])
+            write_png(out / "xx-sub@2x.png", (180, 100), [(0, 0, 180, 100)])
+            write_png(out / "xx-sub.png", (90, 50), [(0, 0, 90, 50)])
+            manifest = {
+                "schema_version": 2,
+                "frame": {"width": 750, "height": 586},
+                "languages": {
+                    "xx": {
+                        "layers": [
+                            {
+                                "slug": "main-title",
+                                "name": "主标题",
+                                "x": 10,
+                                "y": 10,
+                                "w": 100,
+                                "h": 50,
+                                "file": "xx-main.png",
+                                "file_2x": "xx-main@2x.png",
+                                "source_kind": "psd",
+                                "render_scale": 1,
+                                "source_size": [200, 100],
+                            },
+                            {
+                                "slug": "subtitle-text",
+                                "name": "副标题 / 文字",
+                                "x": 10,
+                                "y": 80,
+                                "w": 90,
+                                "h": 50,
+                                "file": "xx-sub.png",
+                                "file_2x": "xx-sub@2x.png",
+                            },
+                            {
+                                "slug": "subtitle-bg",
+                                "name": "副标题 / 底",
+                                "x": 5,
+                                "y": 75,
+                                "w": 100,
+                                "h": 60,
+                                "file": "xx-bg.png",
+                                "file_2x": "xx-bg@2x.png",
+                                "source_kind": "psd",
+                                "render_scale": 2,
+                                "source_size": [200, 120],
+                            },
+                        ]
+                    }
+                },
+            }
+            manifest_path = out / "manifest.json"
+            report_path = out / "layers-validation-report.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            failed = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                report_path,
+            )
+            self.assertNotEqual(failed.returncode, 0)
+            errors = json.loads(report_path.read_text())["errors"]
+            self.assertTrue(
+                any("render_scale=1" in error for error in errors), errors
+            )
+
+            manifest["languages"]["xx"]["layers"][0]["render_scale"] = 2
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            ok = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                report_path,
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr + ok.stdout)
+
+            manifest["languages"]["xx"]["layers"][0]["source_size"] = [150, 100]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            upscaled = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                report_path,
+            )
+            self.assertNotEqual(upscaled.returncode, 0)
+            errors = json.loads(report_path.read_text())["errors"]
+            self.assertTrue(
+                any("would upscale" in error for error in errors), errors
             )
 
 

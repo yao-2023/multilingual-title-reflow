@@ -98,7 +98,7 @@ def outer_glow_commands(node, nodes, parents, excluded):
     return commands
 
 
-def build_plan(info, language, group_ref, title_ref, exclude_refs, output):
+def build_plan(info, language, group_ref, title_ref, exclude_refs, output, render_scale=2):
     nodes, parents, paths = index_info(info)
     group_id = resolve_ref(group_ref, nodes, paths)
     title_id = resolve_ref(title_ref, nodes, paths)
@@ -136,6 +136,7 @@ def build_plan(info, language, group_ref, title_ref, exclude_refs, output):
         "name": "title-style-noglow",
         "role": "title_style",
         "output": output,
+        "render_scale": render_scale,
         "title_group": title_id,
         "excluded_layers": sorted(excluded),
         "isolate_children": isolate,
@@ -157,6 +158,7 @@ def build_plan(info, language, group_ref, title_ref, exclude_refs, output):
         "style_layer_count": len(retained),
         "excluded_layers": sorted(excluded),
         "disabled_effects": len(commands),
+        "render_scale": render_scale,
         "output": output,
     }
 
@@ -170,6 +172,13 @@ def main():
     parser.add_argument("--exclude", action="append", default=[], help="Decoration layer id/path to exclude")
     parser.add_argument("--output", required=True, help="Raw PNG output filename")
     parser.add_argument("--plan-out", required=True, help="Plan JSON output path")
+    parser.add_argument(
+        "--render-scale",
+        type=int,
+        default=2,
+        choices=(1, 2, 3, 4),
+        help="Render the PhotoCraft canvas at this scale so vector layers re-rasterize",
+    )
     args = parser.parse_args()
 
     info_path = Path(args.info_json).expanduser()
@@ -181,6 +190,7 @@ def main():
         args.title,
         args.exclude,
         args.output,
+        render_scale=args.render_scale,
     )
     plan_path = Path(args.plan_out).expanduser()
     plan_path.parent.mkdir(parents=True, exist_ok=True)

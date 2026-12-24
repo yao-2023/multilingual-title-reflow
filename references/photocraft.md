@@ -83,7 +83,9 @@ The main-title group in the PSD is usually a stack, not a single layer: base gly
 
 ## Resolution output
 
-- Render `@2x` layer assets directly from the highest-resolution source layer (PSD raw render, Mivo 2K output) to the target 2x pixel size with a single resampling pass. Never downscale to 1x and then upscale the 1x PNG to 2x—this destroys detail and makes titles/logos look soft.
+- Render `@2x` layer assets directly from the highest-resolution source layer (PSD 2x raw render, Mivo 2K output) to the target 2x pixel size with a single resampling pass. Never downscale to 1x and then upscale the 1x PNG to 2x—this destroys detail and makes titles/logos look soft.
+- PSD layers must be rendered on a 2x PhotoCraft canvas, not merely resized after a 1920×1080 export. Set `render_scale: 2` on every PSD pass (title, subtitle background/text, Heartopia Logo, KR icon and any other decoration); `render_plan.py` appends `image.imageSize` with `width/height × 2` after visibility/commands. This makes Shape/Smart Object layers (for example `Hearto pia 拷贝`, `图层 1105`) re-rasterize at 2x; a 1x raw export resampled to 2x leaves vector decorations soft even though the file dimensions look like @2x.
+- Record `source_kind`, `render_scale` and `source_size` in the layer manifest. `validate_layers.py` fails PSD layers with `render_scale < 2` and fails any layer whose target @2x size exceeds its source crop.
 - If the source is high enough (for example 2K Mivo output), `@3x` is allowed, but keep all languages and layers consistent in the manifest. 
 - PhotoCraft cannot invent missing raster detail; if the source layer is low-resolution, record the source limit instead of claiming extra sharpness. AI super-resolution/redraw is a user-approved fallback only.
 

@@ -85,6 +85,20 @@ def load_spec(path, raw_dir):
         if mode == "split_vertical" and cut_x is None:
             raise SystemExit(f"{code}: split_vertical requires cut_x")
         line_gap = int(title.get("line_gap", split_line_gap))
+        title_render_scale = title.get("render_scale")
+        subtitle_render_scale = subtitle.get("render_scale")
+        for label, value in (
+            ("title", title_render_scale),
+            ("subtitle", subtitle_render_scale),
+        ):
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not 1 <= value <= 4
+            ):
+                raise SystemExit(
+                    f"{code}: {label}.render_scale must be an integer from 1 to 4"
+                )
         parsed.append(
             {
                 "code": code,
@@ -93,6 +107,8 @@ def load_spec(path, raw_dir):
                 "cut_x": cut_x,
                 "line_gap": line_gap,
                 "subtitle_source": subtitle_source,
+                "title_render_scale": title_render_scale,
+                "subtitle_render_scale": subtitle_render_scale,
             }
         )
 
@@ -304,6 +320,7 @@ def main():
         manifest["languages"][code] = {
             "title": {
                 "source": item["title_source"],
+                "source_size": [title.width, title.height],
                 "mode": item["title_mode"],
                 "raw_bbox": list(raw_bbox),
                 "split_cut": item["cut_x"] if item["title_mode"] == "split_vertical" else None,
@@ -316,6 +333,7 @@ def main():
             },
             "subtitle": {
                 "source": item["subtitle_source"],
+                "source_size": [subtitle.width, subtitle.height],
                 "raw_bbox": list(subtitle_bbox),
                 "scale": config["subtitle_scale"],
                 "x": subtitle_x,
@@ -336,6 +354,20 @@ def main():
                 and title_h <= config["title_max_h"],
             },
         }
+        if item["title_render_scale"] is not None:
+            manifest["languages"][code]["title"].update(
+                {
+                    "source_kind": "psd",
+                    "render_scale": item["title_render_scale"],
+                }
+            )
+        if item["subtitle_render_scale"] is not None:
+            manifest["languages"][code]["subtitle"].update(
+                {
+                    "source_kind": "psd",
+                    "render_scale": item["subtitle_render_scale"],
+                }
+            )
         print(
             f"{code}: title {title_w}x{title_h}, subtitle {subtitle_w}x{subtitle_h}, "
             f"frame {frame_w}x{frame_h}"

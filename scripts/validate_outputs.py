@@ -160,6 +160,19 @@ def main():
                     lang_errors.append(
                         f"{part_name} @2x size {png_2x_info['size']} != {[width * 2, height * 2]}"
                     )
+            render_scale = part.get("render_scale")
+            if part.get("source_kind") == "psd" and (
+                render_scale is None or float(render_scale) < 2
+            ):
+                lang_errors.append(
+                    f"{part_name} PSD render_scale={render_scale!r} is below 2; render a 2x PhotoCraft canvas"
+                )
+            source_size = part.get("source_size")
+            if render_scale is not None and source_size:
+                if source_size[0] + 2 < width * 2 or source_size[1] + 2 < height * 2:
+                    lang_errors.append(
+                        f"{part_name} @2x target {width * 2}x{height * 2} exceeds source {source_size[0]}x{source_size[1]}"
+                    )
 
         title_bottom = int(title.get("y", 0)) + int(title.get("h", 0))
         subtitle_top = int(subtitle.get("y", 0))

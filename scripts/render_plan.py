@@ -187,7 +187,35 @@ def compile_pass(language_code, group_id, pass_spec, info, nodes, parents, paths
             raise SystemExit(f"{language_code}/{name}: params must be an object")
         add_command(commands, cmd, params)
 
-    return {"name": name, "output": output, "commands": commands}
+    render_scale = pass_spec.get("render_scale", 1)
+    if isinstance(render_scale, bool) or not isinstance(render_scale, (int, float)):
+        raise SystemExit(f"{language_code}/{name}: render_scale must be an integer")
+    if int(render_scale) != render_scale or not 1 <= int(render_scale) <= 4:
+        raise SystemExit(f"{language_code}/{name}: render_scale must be 1, 2, 3 or 4")
+    render_scale = int(render_scale)
+    if render_scale > 1:
+        width = info.get("width")
+        height = info.get("height")
+        if not width or not height:
+            raise SystemExit(
+                f"{language_code}/{name}: info JSON needs width/height for render_scale"
+            )
+        add_command(
+            commands,
+            "image.imageSize",
+            {
+                "width": int(width) * render_scale,
+                "height": int(height) * render_scale,
+                "resample": "lanczos",
+            },
+        )
+
+    return {
+        "name": name,
+        "output": output,
+        "render_scale": render_scale,
+        "commands": commands,
+    }
 
 
 def compile_plan(plan, info):
@@ -336,7 +364,8 @@ def main():
             for pass_spec in compiled[code]:
                 print(
                     f"{code}/{pass_spec['name']} -> {pass_spec['output']} "
-                    f"({len(pass_spec['commands'])} commands)"
+                    f"({len(pass_spec['commands'])} commands, "
+                    f"render_scale={pass_spec['render_scale']})"
                 )
                 if args.print_commands:
                     print(
@@ -401,6 +430,7 @@ def main():
                     "psd": str(psd),
                     "plan": str(Path(args.plan)),
                     "command_count": len(pass_spec["commands"]),
+                    "render_scale": pass_spec["render_scale"],
                     **result,
                 }
             )

@@ -170,6 +170,24 @@ def main():
                     lang_errors.append(
                         f"{slug}: @2x size {arr.shape[1]}x{arr.shape[0]} != {round(w * 2)}x{round(h * 2)}"
                     )
+                source_kind = layer.get("source_kind")
+                render_scale = layer.get("render_scale")
+                if source_kind == "psd":
+                    if render_scale is None or float(render_scale) < 2:
+                        lang_errors.append(
+                            f"{slug}: PSD layer render_scale={render_scale!r} is below 2; render a 2x PhotoCraft canvas instead of resampling 1x"
+                        )
+                source_size = layer.get("source_size")
+                if source_size is not None:
+                    try:
+                        sw, sh = float(source_size[0]), float(source_size[1])
+                    except (TypeError, ValueError, IndexError):
+                        lang_errors.append(f"{slug}: source_size must be [width, height]")
+                    else:
+                        if sw + 2 < round(w * 2) or sh + 2 < round(h * 2):
+                            lang_errors.append(
+                                f"{slug}: @2x target {round(w * 2)}x{round(h * 2)} exceeds source {sw:g}x{sh:g}; would upscale"
+                            )
                 if slug == "main-title":
                     nonzero = int((alpha > 0).sum())
                     low = float(((alpha > 0) & (alpha < 64)).sum()) / max(1, nonzero)

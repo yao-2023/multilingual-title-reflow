@@ -14,6 +14,7 @@
         {
           "name": "title",
           "output": "es-title-raw.png",
+          "render_scale": 2,
           "show_path": ["ES/主标"],
           "isolate_children": {
             "ES/主标/组 6 拷贝": ["ES/主标/组 6 拷贝/组 4"]
@@ -65,8 +66,11 @@ For each pass, commands are generated in this order:
 3. Apply `isolate_children`: for each parent, show only the listed child IDs and hide its other children.
 4. Apply `hide`, then `show`, then `set_visible` overrides.
 5. Apply raw `commands` in order.
+6. If `render_scale` > 1, append `image.imageSize` (`width × scale`, `height × scale`, `resample: "lanczos"`) last, after all visibility, transform and text commands.
 
 Layer references can be an integer ID, a numeric string, a unique layer name, or a full slash path such as `ES/主标/组 6 拷贝/组 4`. Prefer IDs in a saved plan after resolving paths once. Layer IDs belong to a specific PSD; regenerate them when the source PSD changes.
+
+`render_scale` defaults to 1 only for backward compatibility. Every PSD pass that feeds a `@2x` layer (main title, subtitle background/text, Heartopia Logo, KR icon and other decorations) should set `render_scale: 2`. The final `image.imageSize` command makes PhotoCraft re-rasterize vector Shape/Smart Object layers on a 2x canvas; doing it last keeps `layer.translate`, `type.edit` and `cut_x` coordinates in the original 1x design space. `render_manifest.json` records `render_scale` for each pass.
 
 ## Pass recipes
 
@@ -80,6 +84,7 @@ The generated pass records:
 - `isolate_children` that keeps every visible child of the title group and every visible clipped sibling of the title group inside the language group; hidden layers stay hidden.
 - `excluded_layers` for independent decorations (for example the KR icon or a Heartopia script logo) that must be exported as their own layers and not duplicated in the title.
 - `commands` with `layer.setEffectsVisible` (`visible: false`) for every enabled Outer Glow on retained layers; other effects such as stroke, inner shadow, bevel and drop shadow stay untouched.
+- `render_scale: 2` by default (use `--render-scale 1` only when the PSD cannot fit 2x memory, and report that source limit).
 
 ```json
 {
