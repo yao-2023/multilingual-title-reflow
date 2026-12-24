@@ -534,6 +534,284 @@ class PipelineTests(unittest.TestCase):
                 report["errors"],
             )
 
+    def test_plan_title_style_keeps_visible_children_and_disables_glow(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            info = {
+                "width": 100,
+                "height": 100,
+                "layers": [
+                    {
+                        "id": 1,
+                        "name": "KR",
+                        "kind": "Group",
+                        "children": [
+                            {
+                                "id": 2,
+                                "name": "主标",
+                                "kind": "Group",
+                                "children": [
+                                    {
+                                        "id": 3,
+                                        "name": "底层",
+                                        "kind": "Pixel",
+                                        "visible": True,
+                                        "effects": {
+                                            "items": [
+                                                {"kind": "Outer Glow", "enabled": True},
+                                                {"kind": "Drop Shadow", "enabled": True},
+                                            ]
+                                        },
+                                    },
+                                    {
+                                        "id": 4,
+                                        "name": "纹理",
+                                        "kind": "Pixel",
+                                        "visible": True,
+                                    },
+                                    {
+                                        "id": 5,
+                                        "name": "Multiply",
+                                        "kind": "Pixel",
+                                        "visible": True,
+                                    },
+                                    {
+                                        "id": 6,
+                                        "name": "隐藏层",
+                                        "kind": "Pixel",
+                                        "visible": False,
+                                    },
+                                    {
+                                        "id": 7,
+                                        "name": "组 2",
+                                        "kind": "Group",
+                                        "children": [
+                                            {
+                                                "id": 8,
+                                                "name": "Overlay",
+                                                "kind": "Pixel",
+                                                "visible": True,
+                                            },
+                                            {
+                                                "id": 9,
+                                                "name": "隐藏子层",
+                                                "kind": "Pixel",
+                                                "visible": False,
+                                            },
+                                        ],
+                                    },
+                                    {
+                                        "id": 10,
+                                        "name": "图标",
+                                        "kind": "Pixel",
+                                        "visible": True,
+                                    },
+                                ],
+                            },
+                            {
+                                "id": 11,
+                                "name": "色阶 1",
+                                "kind": "Adjustment",
+                                "visible": True,
+                                "clipped": True,
+                            },
+                            {
+                                "id": 12,
+                                "name": "未剪贴",
+                                "kind": "Pixel",
+                                "visible": True,
+                            },
+                        ],
+                    }
+                ],
+            }
+            info_path = root / "psd_info.json"
+            info_path.write_text(json.dumps(info), encoding="utf-8")
+            plan_path = root / "kr-title-plan.json"
+            result = run_script(
+                "plan_title_style.py",
+                "--info-json",
+                info_path,
+                "--language",
+                "kr",
+                "--group",
+                "KR",
+                "--title",
+                "主标",
+                "--exclude",
+                "10",
+                "--output",
+                "kr-title-raw.png",
+                "--plan-out",
+                plan_path,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            summary = json.loads(result.stdout)
+            self.assertEqual(summary["style_layer_ids"], [2, 3, 4, 5, 7, 8])
+            self.assertEqual(summary["excluded_layers"], [10])
+            self.assertEqual(summary["disabled_effects"], 1)
+
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            pass_spec = plan["languages"]["kr"]["passes"][0]
+            self.assertEqual(pass_spec["role"], "title_style")
+            self.assertEqual(pass_spec["title_group"], 2)
+            self.assertEqual(pass_spec["excluded_layers"], [10])
+            self.assertEqual(pass_spec["isolate_children"]["1"], [2, 11])
+            self.assertEqual(pass_spec["isolate_children"]["2"], [3, 4, 5, 7])
+            self.assertEqual(pass_spec["isolate_children"]["7"], [8])
+            self.assertEqual(
+                pass_spec["commands"],
+                [
+                    {
+                        "cmd": "layer.setEffectsVisible",
+                        "params": {"layer": 3, "index": 0, "visible": False},
+                    }
+                ],
+            )
+
+            valid = run_script(
+                "validate_title_plan.py",
+                "--plan",
+                plan_path,
+                "--info-json",
+                info_path,
+                "--report",
+                root / "title-plan-report.json",
+            )
+            self.assertEqual(valid.returncode, 0, valid.stderr + valid.stdout)
+            self.assertTrue(
+                json.loads((root / "title-plan-report.json").read_text())["ok"]
+            )
+
+    def test_validate_title_plan_rejects_missing_style_layers_and_glow(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            info = {
+                "width": 100,
+                "height": 100,
+                "layers": [
+                    {
+                        "id": 1,
+                        "name": "KR",
+                        "kind": "Group",
+                        "children": [
+                            {
+                                "id": 2,
+                                "name": "主标",
+                                "kind": "Group",
+                                "children": [
+                                    {
+                                        "id": 3,
+                                        "name": "底层",
+                                        "kind": "Pixel",
+                                        "visible": True,
+                                        "effects": {
+                                            "items": [
+                                                {"kind": "Outer Glow", "enabled": True}
+                                            ]
+                                        },
+                                    },
+                                    {
+                                        "id": 4,
+                                        "name": "纹理",
+                                        "kind": "Pixel",
+                                        "visible": True,
+                                    },
+                                    {
+                                        "id": 6,
+                                        "name": "隐藏层",
+                                        "kind": "Pixel",
+                                        "visible": False,
+                                    },
+                                ],
+                            },
+                            {
+                                "id": 5,
+                                "name": "色阶 1",
+                                "kind": "Adjustment",
+                                "visible": True,
+                                "clipped": True,
+                            },
+                        ],
+                    }
+                ],
+            }
+            info_path = root / "psd_info.json"
+            info_path.write_text(json.dumps(info), encoding="utf-8")
+            plan_path = root / "plan.json"
+            result = run_script(
+                "plan_title_style.py",
+                "--info-json",
+                info_path,
+                "--language",
+                "kr",
+                "--group",
+                "KR",
+                "--title",
+                "主标",
+                "--output",
+                "kr-title-raw.png",
+                "--plan-out",
+                plan_path,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            base_plan = json.loads(plan_path.read_text(encoding="utf-8"))
+
+            def validate(plan):
+                candidate = root / "candidate.json"
+                candidate.write_text(json.dumps(plan), encoding="utf-8")
+                report_path = root / "report.json"
+                checked = run_script(
+                    "validate_title_plan.py",
+                    "--plan",
+                    candidate,
+                    "--info-json",
+                    info_path,
+                    "--report",
+                    report_path,
+                )
+                return checked, json.loads(report_path.read_text(encoding="utf-8"))
+
+            missing_child = json.loads(json.dumps(base_plan))
+            missing_child["languages"]["kr"]["passes"][0]["isolate_children"]["2"] = [3]
+            checked, report = validate(missing_child)
+            self.assertNotEqual(checked.returncode, 0)
+            self.assertTrue(
+                any("omits visible style children" in error for error in report["errors"]),
+                report["errors"],
+            )
+
+            missing_adjustment = json.loads(json.dumps(base_plan))
+            missing_adjustment["languages"]["kr"]["passes"][0]["isolate_children"]["1"] = [2]
+            checked, report = validate(missing_adjustment)
+            self.assertNotEqual(checked.returncode, 0)
+            self.assertTrue(
+                any("clipped adjustment layer 5" in error for error in report["errors"]),
+                report["errors"],
+            )
+
+            glow_enabled = json.loads(json.dumps(base_plan))
+            glow_enabled["languages"]["kr"]["passes"][0]["commands"] = []
+            checked, report = validate(glow_enabled)
+            self.assertNotEqual(checked.returncode, 0)
+            self.assertTrue(
+                any("Outer Glow" in error for error in report["errors"]),
+                report["errors"],
+            )
+
+            unexpected_child = json.loads(json.dumps(base_plan))
+            unexpected_child["languages"]["kr"]["passes"][0]["isolate_children"]["2"] = [
+                3,
+                4,
+                6,
+            ]
+            checked, report = validate(unexpected_child)
+            self.assertNotEqual(checked.returncode, 0)
+            self.assertTrue(
+                any("keeps unexpected children" in error for error in report["errors"]),
+                report["errors"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

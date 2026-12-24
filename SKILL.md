@@ -22,6 +22,7 @@ description: "当用户说“修改竖版标题字”时触发；将 PC 端多�
 - 源 PSD 永远不覆盖。中间文件、预览、输出写到独立任务目录。
 - 主标题必须可改。PSD 是扁平位图/智能对象栅格、缺字体或连笔无法安全拆分时，不要宣称可编辑；标记 `requires_regeneration` 后自动调用 Mivo 重新生成，默认使用 `banana3` 模型，并对文案、换行、字体、光效做人工验收。Mivo 结果出现错字、漏字、改词或品牌名拼写错误时必须弃用并重跑，不能带病落版。
 - 主标题和需要独立调整的副标题文字层不得把外发光/柔光烘焙进去：外发光会导致 Figma 中无法按预期调整行距。先在 PhotoCraft 里检查标题组/文字层的图层效果，用 `layer.setEffectsVisible` 关闭 `Outer Glow` 等外发光效果后再导出，不要用代码按 alpha 硬抠。只有源 PSD 已把外发光合并进像素/智能对象、无法单独关闭效果时，才停下来告知用户由用户判断；需要光效时单独成层或用 Figma 效果实现。
+- 主标题必须保留完整样式层，不能只导出标题组最底层或把标题拍平：PSD 标题组里被剪贴的纹理 Pixel、Multiply/Overlay Pixel、剪贴 Shape、`组 2` 子层，以及语言组内剪贴的 Adjustment（如 `色阶 1`）共同决定渐变、纹理、明暗和立体感，遗漏任何 visible 样式层都会让导出字体风格与原 PSD 不一致。用 `scripts/plan_title_style.py` 生成 `role: "title_style"` 的 plan，保留标题组下全部 visible 子层和语言组内 clipped adjustment；外发光只用 `layer.setEffectsVisible` 关闭；独立装饰（如 KR 图标、Heartopia Logo）用 `--exclude` 从标题主体排除并单独导出，避免重复。渲染前必须通过 `scripts/validate_title_plan.py`。
 - 清晰度输出规范：所有 `@2x` 图层必须从 PSD/Mivo 原始分层按目标 2x 像素一次性直接重采样生成，禁止先生成 1x 再把 1x 放大成 2x；源分辨率足够时可输出 `@3x`。主标题、装饰层、副标题底都按此规则处理；副标题文字使用 Figma 可编辑 TEXT，不做栅格化或 AI 重绘。只有当用户明确要求、且方案一仍无法满足清晰度时，才启动 AI 超分/重绘作为保底，并提前向用户说明改字/风格漂移风险。
 - 移动端主标题默认必须换行；不能为了保留 PC 单行而把标题缩得很小。连笔/花体/栅格/缺字体导致无法安全拆分时，自动调用 Mivo 做两行重生成，而不是停留在单行。
 - 分层要求：主标题、标题上的装饰性文字/图片（品牌 Logo、星点纹理、独立图标等）、副标题文字、副标题底必须各自独立成层；副标题必须拆成「副标题 / 文字」与「副标题 / 底」两层。所有层都放进同一个固定尺寸 frame。每个装饰层必须按自身 alpha bbox 独立裁切；主标题重排为移动端多行后，装饰默认按方案 A——源 PSD 中的相对位置映射到新的标题边界框后落位（用户另有指定除外），不得共用主标题或合并框的整块边界；否则 Figma 中虽有名层，设计师仍无法单独选中和移动装饰。
@@ -41,9 +42,9 @@ description: "当用户说“修改竖版标题字”时触发；将 PC 端多�
 
 严格按以下顺序执行；前一步未完成时不要跳到 Figma 组装。
 
-1. **从源 PSD 拆原始层**：运行 `scripts/inspect_psd.py` 缓存 `psd_info.json`，判断标题是 `Type` 文字、可移动字母/词组还是扁平栅格，记录缺失字体和特殊叠加层。按语言先导出独立的「装饰元素」「主标题」「副标题文字」「副标题底」四类透明 PNG：装饰指移除后不影响主副标题语义的图片或文字（Heartopia 手写 Logo、星点/闪光、独立图标、角标等），其余属于正文。装饰独立后，下面的主标题/副标题图层必须保持完整，禁止从主标题或副标题中挖掉装饰区域制造洞或缺口；装饰层按自身 alpha bbox 紧裁切，主标题保留完整原始内容。若整份 PSD 超过 PhotoCraft 内存上限，按语言拆工作副本后逐语言检查，源 PSD 不动。
-2. **关闭主标题外发光（PhotoCraft 效果开关）**：检查主标题组/文字层效果，用 PhotoCraft `layer.setEffectsVisible` 关闭 `Outer Glow` 等外发光效果，保留描边、内阴影、立体侧面和字体风格；不要先导出再用代码按 alpha 抠。若 PSD 外发光已经合并进像素/智能对象、无法单独关闭，立即告知用户并由用户判断。
-3. **主标题按语种换行**：按 `references/language-rules.md` 与源文案决定每种语言的换行；能无损拆分的用 `scripts/find_title_cuts.py` 找干净竖向空隙后在 PhotoCraft 切分重排，连笔/花体/扁平栅格/缺字体无法安全拆分时，自动调用 Mivo（默认 `banana3`）生成同风格的移动端两行主标题，并逐字验收拼写、变音符号、行数、字形与光效。移动端主标题默认必须换行，不能靠缩得很小保留 PC 单行。
+1. **从源 PSD 拆原始层并生成完整样式 plan**：运行 `scripts/inspect_psd.py` 缓存 `psd_info.json`，判断标题是 `Type` 文字、可移动字母/词组还是扁平栅格，记录缺失字体和特殊叠加层。按语言先导出独立的「装饰元素」「主标题」「副标题文字」「副标题底」四类透明 PNG：装饰指移除后不影响主副标题语义的图片或文字（Heartopia 手写 Logo、星点/闪光、独立图标、角标等），其余属于正文。主标题用 `scripts/plan_title_style.py`（`role: "title_style"`）生成 plan：保留标题组下全部 visible 子层（Pixel/Shape/Type/Group、纹理、Multiply/Overlay、剪贴形状）和语言组内 clipped Adjustment 层；独立装饰通过 `--exclude` 排除并单独导出。用 `scripts/validate_title_plan.py` 确认完整样式层与剪贴调整层均已保留、外发光已关闭，再渲染。装饰独立后，下面的主标题/副标题图层必须保持完整，禁止从主标题或副标题中挖掉装饰区域制造洞或缺口；装饰层按自身 alpha bbox 紧裁切，主标题保留完整原始内容。若整份 PSD 超过 PhotoCraft 内存上限，按语言拆工作副本后逐语言检查，源 PSD 不动。
+2. **关闭主标题外发光（PhotoCraft 效果开关）**：检查主标题组/文字层效果，用 PhotoCraft `layer.setEffectsVisible` 关闭 `Outer Glow` 等外发光效果，保留描边、内阴影、立体侧面和字体风格；`plan_title_style.py` 会为保留层上所有 enabled Outer Glow 自动生成该命令。不要先导出再用代码按 alpha 抠。若 PSD 外发光已经合并进像素/智能对象、无法单独关闭，立即告知用户并由用户判断。
+3. **主标题按语种换行**：按 `references/language-rules.md` 与源文案决定每种语言的换行；能无损拆分的用 `scripts/find_title_cuts.py` 找干净竖向空隙后在 PhotoCraft 切分重排，连笔/花体/扁平栅格/缺字体无法安全拆分时，自动调用 Mivo（默认 `banana3`）生成同风格的移动端两行主标题，并逐字验收拼写、变音符号、行数、字形与光效。Mivo 参考图必须来自保留完整样式层、仅关闭外发光的 raw 渲染，不得使用只含底层的旧图。移动端主标题默认必须换行，不能靠缩得很小保留 PC 单行。
 4. **判断副标题是否需要两行**：结合该语种规则、语义断点和可用宽度，判断副标题是否一行过长；需要时按该语言规则换行（泰文先分词，日韩/拉丁避免拆词或孤立词），不需要时保持单行。副标题文字与副标题底始终分成独立层。
 5. **校验副标题底是否匹配换行后的高度**：检查副标题底能否完整包住换行后的副标题文字并保留原有内边距/造型；不符合时自动调用 Mivo（默认 `banana3`）重新生成匹配高度与宽度的副标题底，再复验；不能把文字硬塞进不匹配的旧底图。
 6. **合成固定框并本地验收**：用分层合成流程将每种语言放进完全相同的固定尺寸 frame，`@2x` 直接从源分层渲染而不从 1x 放大，输出 1x/2x（必要时 3x）、预览图、contact sheet 与 manifest；用 `scripts/validate_outputs.py` 和 `scripts/validate_layers.py` 检查尺寸、越界、空层、紧 bbox、外发光剥离、装饰与主标题重叠处底层完整性、副标题底包含与多行高度匹配。逐语言看预览，尤其检查变音符号、泰文分词、日文/韩文断行、字体回退，以及装饰拆开后底层是否完整。
@@ -59,6 +60,18 @@ python3 scripts/inspect_psd.py --psd <source.psd> --out task/psd_info.json
 python3 scripts/render_plan.py \
   --plan task/plan.json --info-json task/psd_info.json \
   --raw-dir task/raw --dry-run --print-commands
+
+python3 scripts/plan_title_style.py \
+  --info-json task/psd_info.json \
+  --language kr --group KR --title 主标题 \
+  --exclude <decoration-layer-id> \
+  --output kr-title-raw.png \
+  --plan-out task/layer-plans/kr-title-noglow.json
+
+python3 scripts/validate_title_plan.py \
+  --plan task/layer-plans/kr-title-noglow.json \
+  --info-json task/psd_info.json \
+  --report task/title-plan-report.json
 
 python3 scripts/compose_frames.py \
   --spec task/compose.json --raw-dir task/raw --out task/out
@@ -96,6 +109,7 @@ Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--
 ## Output expectations
 
 - Every language has the same frame dimensions; main title, decorative text/images, subtitle text and subtitle background are separate layers.
+- The main title keeps the complete PSD style stack (texture, Multiply/Overlay, clipped shapes, language-group clipped adjustment) with only Outer Glow disabled; independent decorations such as the KR icon are excluded from the title and exported separately.
 - Main title and subtitle text layers are free of baked outer glow; decorations are separate tight-alpha layers with language-consistent names across every authorized variant/page.
 - EN/ES/DE and other titles that cannot be safely split from the PSD are regenerated as two-line titles with Mivo (banana3) and copy-checked before placement.
 - Resolution: `@2x` assets are rendered directly from full-resolution source layers (no 1x→2x upscale). If the result is still blurry after that, only use AI super-resolution/redraw when the user explicitly approves it as a fallback; never default to generative redraw of text.

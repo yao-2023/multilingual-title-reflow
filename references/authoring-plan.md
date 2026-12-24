@@ -70,6 +70,40 @@ Layer references can be an integer ID, a numeric string, a unique layer name, or
 
 ## Pass recipes
 
+### Complete-style title pass (`role: "title_style"`)
+
+Generate the main-title pass with `scripts/plan_title_style.py` rather than hand-writing `show_path` and `isolate_children`. The PSD title group is a style stack: base glyphs, clipped texture Pixel, Multiply/Overlay Pixels, clipped Shape layers, group children, and a clipped Adjustment sibling inside the language group (for example `色阶 1`). Exporting only the bottom layer loses gradient, texture, contrast and bevel and makes the output look different from the PSD.
+
+The generated pass records:
+
+- `role: "title_style"` and `title_group` so `validate_title_plan.py` can verify the pass.
+- `isolate_children` that keeps every visible child of the title group and every visible clipped sibling of the title group inside the language group; hidden layers stay hidden.
+- `excluded_layers` for independent decorations (for example the KR icon or a Heartopia script logo) that must be exported as their own layers and not duplicated in the title.
+- `commands` with `layer.setEffectsVisible` (`visible: false`) for every enabled Outer Glow on retained layers; other effects such as stroke, inner shadow, bevel and drop shadow stay untouched.
+
+```json
+{
+  "name": "title-style-noglow",
+  "role": "title_style",
+  "output": "kr-title-raw.png",
+  "title_group": 12,
+  "excluded_layers": [145],
+  "isolate_children": {
+    "11": [12, 130],
+    "12": [13, 14, 15, 20],
+    "20": [21]
+  },
+  "commands": [
+    {
+      "cmd": "layer.setEffectsVisible",
+      "params": {"layer": 13, "index": 0, "visible": false}
+    }
+  ]
+}
+```
+
+Run `scripts/validate_title_plan.py` before rendering. It fails when a visible style child is omitted, a clipped adjustment sibling is dropped, an excluded decoration leaks into the title, or an Outer Glow is still enabled.
+
 ### Editable subtitle or text title
 
 - Confirm `kind == "Type"` in `psd_info.json` before using `type.edit`.

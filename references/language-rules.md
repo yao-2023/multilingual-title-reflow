@@ -4,9 +4,9 @@ These rules are starting points, not a substitute for looking at the rendered re
 
 ## Required pipeline order
 
-1. From the source PSD, export separate layers first: decorations, main title, subtitle text, subtitle background. Decorations are images/text that can be removed without changing the meaning (Heartopia script logo, sparkles, stickers, icons). Never erase/punch a decoration-shaped hole from the main or subtitle layer underneath; the underlying layer must stay complete.
-2. Disable outer glow with PhotoCraft `layer.setEffectsVisible` on the title/subtitle layer effects (turn off Outer Glow); do not alpha-strip in code if the effect exists. Ask the user if the source has merged/flattened glow.
-3. Reflow the main title by the language rules below; when a title is connected script/flat raster/missing font with no clean cut, regenerate a two-line main title with Mivo (`banana3`) and validate copy and glyphs.
+1. From the source PSD, export separate layers first: decorations, main title, subtitle text, subtitle background. Decorations are images/text that can be removed without changing the meaning (Heartopia script logo, sparkles, stickers, icons). For the main title, generate a `role: "title_style"` plan with `scripts/plan_title_style.py` that keeps every visible child of the title group (texture, Multiply/Overlay Pixels, clipped shapes, group children) and every visible clipped Adjustment sibling inside the language group; exclude independent decorations with `--exclude`. Validate it with `scripts/validate_title_plan.py`. Never erase/punch a decoration-shaped hole from the main or subtitle layer underneath; the underlying layer must stay complete.
+2. Disable outer glow with PhotoCraft `layer.setEffectsVisible` on the title/subtitle layer effects (turn off Outer Glow); `plan_title_style.py` emits this command for every enabled Outer Glow on retained layers. Do not alpha-strip in code if the effect exists. Ask the user if the source has merged/flattened glow.
+3. Reflow the main title by the language rules below; when a title is connected script/flat raster/missing font with no clean cut, regenerate a two-line main title with Mivo (`banana3`) using a reference rendered from the complete-style, glow-off raw output, and validate copy and glyphs.
 4. Decide whether the subtitle is too long for one line; if so, reflow it by the language rules (Thai word segmentation, no split words, no orphan single word). Keep subtitle text and subtitle background as separate layers.
 5. Verify the subtitle background still fits the reflowed subtitle height with its original padding. If it does not fit, regenerate the subtitle background with Mivo (`banana3`) and re-check.
 6. Compose into the same fixed-size frame per language, validate, then assemble in the authorized Figma page only.
@@ -59,7 +59,7 @@ Prefer phrase boundaries over equal-width splitting. Keep okurigana and particle
 
 ### Korean
 
-Keep particles with the preceding word. Check that a flat cut does not pass through a syllable or decorative glow. `새해를 / 알리는 종소리.` is the checked break for this artwork.
+Keep particles with the preceding word. Check that a flat cut does not pass through a syllable or decorative glow. `새해를 / 알리는 종소리.` is the checked break for this artwork. If the PSD has a standalone icon (for example `组2/4 图层 1105` in the boss PSD), treat it as a decoration: exclude it from the title style plan with `--exclude` and export it as its own `标题装饰 / 图标` layer.
 
 ### French
 
@@ -74,6 +74,7 @@ If the main title is a flattened smart object or connected shape, a clean charac
 Stylized Latin, Cyrillic, and CJK titles may have long swashes connecting words. A visible space in the lower half is not proof of a clean vertical cut: tall letters, descenders, or a separate handwritten brand script can cross the cut line.
 
 - Exclude separate decoration bboxes (for example a `Heartopia` script) from the alpha analysis.
+- Render the Mivo reference from the complete-style title plan with only Outer Glow disabled; a base-only or flattened reference loses texture/gradient and produces a mismatched regeneration.
 - Check the full title alpha column at the proposed cut; require a contiguous empty column run wide enough for the split.
 - An empty column is not automatically a word boundary; map the candidate cut back to the actual title copy before using it.
 - If no clean gap exists, regenerate it with Mivo as a two-line title (banana3) and verify the copy. Do not slice through connected glyphs just to force two lines, and do not silently leave Latin titles single-line.

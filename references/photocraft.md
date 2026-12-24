@@ -65,6 +65,16 @@ Commands used by the workflow:
 
 Each pass starts from the original PSD and exports the full transparent canvas. Do not save over the source PSD.
 
+## Preserve the complete title style stack
+
+The main-title group in the PSD is usually a stack, not a single layer: base glyphs, clipped texture Pixel, Multiply/Overlay Pixels, clipped Shape layers, group children, and sometimes a clipped Adjustment sibling inside the language group (for example `色阶 1`). Rendering only the bottom layer or flattening the stack drops the gradient, texture, contrast and bevel, and the exported lettering looks noticeably different from the PSD.
+
+- Build the title pass with `scripts/plan_title_style.py` (`role: "title_style"`). It keeps every visible child of the title group and every visible clipped sibling in the language group.
+- Exclude independent decorations (for example the KR icon or a Heartopia script logo) with `--exclude`; export them as separate layers and never punch holes in the title.
+- The generator emits `layer.setEffectsVisible` (`visible: false`) only for enabled Outer Glow effects. Keep stroke, inner shadow, bevel and drop shadow intact.
+- Validate the plan with `scripts/validate_title_plan.py` before rendering. Missing visible style children, missing clipped adjustments, leaked excluded layers or still-enabled Outer Glow all fail the check.
+- Any Mivo reference image for regenerating a two-line title must be rendered from this complete-style, glow-off raw output, never from a base-only or glowed export.
+
 ## MCP versus CLI
 
 - If using PhotoCraft MCP, its allowed roots may reject files in `Downloads` or symlinks outside the workspace. Copy the PSD into the task workspace first, then open it with high-memory approval.
