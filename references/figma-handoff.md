@@ -42,6 +42,7 @@ On the authorized page only:
   - `副标题 / 文字` — subtitle text only, with outer glow stripped.
 - Only create decoration layers that actually exist for that language; never leave an empty layer.
 - Crop each decoration layer to its own tight alpha bbox and place it at its scaled offset inside the fixed frame. Never reuse the main-title or combined-title bounding box for a decoration layer; a full-frame transparent rectangle makes the decoration impossible to select or move independently in Figma.
+- When the title was split and re-flowed into stacked lines (split_layers / split_cut), map each decoration with the transform of the line it originally sat on: assign by source alpha x-center against the split boundary, then apply that line's stack offset and the line scale. Scaling by the whole original-title bbox shrinks decorations and drops them onto the glyphs. If the title + decoration union is wider than the 690 safety box, scale the whole composition down to fit and center it.
 - Keep all layer rectangles fully inside the fixed variant frame, with non-empty image fills, and verify each layer's geometry against the local manifest.
 - Preserve existing variant component IDs, variant names/properties, and the component set position/size when rebuilding children.
 - Place new work where the user requested; do not rearrange unrelated existing designs.

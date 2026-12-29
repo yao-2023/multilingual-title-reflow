@@ -60,7 +60,9 @@ def decoration_underlay_errors(main_layer, deco_layer, layers_dir, frame_w, fram
     if near_ratio < 0.2:
         return []
     coverage = float((deco_mask & main_mask).sum()) / total
-    if coverage < 0.15:
+    # Small floating decorations (stars/sparkles) can sit near the title edge and
+    # naturally overlap a few percent of title ink; a punched-out hole has ~0.
+    if coverage < 0.02:
         return [
             f"{deco_layer.get('name', 'decoration')}: decoration overlaps main title but underlying main title is incomplete (coverage={coverage:.2f})"
         ]
