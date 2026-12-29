@@ -48,7 +48,8 @@ description: "触发词：修改竖版标题字。当用户消息包含“修改
 4. **判断副标题是否需要两行**：结合该语种规则、语义断点和可用宽度，判断副标题是否一行过长；需要时按该语言规则换行（泰文先分词，日韩/拉丁避免拆词或孤立词），不需要时保持单行。副标题文字与副标题底始终分成独立层。
 5. **校验副标题底是否匹配换行后的高度**：检查副标题底能否完整包住换行后的副标题文字并保留原有内边距/造型；不符合时自动调用 Mivo（默认 `banana3`）重新生成匹配高度与宽度的副标题底，再复验；不能把文字硬塞进不匹配的旧底图。
 6. **合成固定框并本地验收**：用分层合成流程将每种语言放进完全相同的固定尺寸 frame，`@2x` 直接从 2x 源分层渲染而不从 1x 放大，输出 1x/2x（必要时 3x）、预览图、contact sheet 与 manifest；用 `scripts/check_render_fidelity.py` 校验每个 2x pass 无结构异常（异常 pass 必须有 `render_2x_rejected` 记录并回退 1x raw），再用 `scripts/validate_outputs.py` 和 `scripts/validate_layers.py` 检查尺寸、越界、空层、紧 bbox、外发光剥离、PSD 图层 `render_scale >= 2`（或显式 rejected）与 `source_size` 不低于目标 2x、装饰与主标题重叠处底层完整性、副标题底包含与多行高度匹配。逐语言看预览，尤其检查变音符号、泰文分词、日文/韩文断行、字体回退，以及装饰拆开后底层是否完整。
-7. **落 Figma 组装**：只有用户明确授权后才执行，严格按 `references/figma-handoff.md`，只写指定页面，把所有语言放进同一尺寸的组件 frame，按 `主标题` / `标题装饰 / <类型>` / `副标题 / 底` / `副标题 / 文字` 独立层重新组装，不直接复制现成设计稿，不碰其他页面与现有母版/实例。所有授权页面的所有语言变体统一处理；写后执行跨页 audit，校验结构、几何、填充、主标题无外发光、副标题底适配、装饰拆分且底层完整、其他页面未变。
+7. **与 PC 原稿逐语言比对笔画（落版前硬门槛）**：每种语言的移动端主标题都要跟源 PSD 的 PC 原稿对齐叠图比对，确认笔画完全一致——不得缺笔、多笔、变形、错位或丢标点（含连笔变形、i 的点、问号下的点、逗号/撇号）。用 `scripts/check_pc_parity.py`：同版式语种用 `--pc` 直比；拆行语种用 `--pc-lines` 传逐行原稿；竖切语种用 `--cut-x`。逐语言输出 `pc-parity-report.json` 必须 `ok: true`；发现任何笔画出入先回退重做，不得进入 Figma。详见 `references/pc-parity.md`。
+8. **落 Figma 组装**：只有用户明确授权后才执行，严格按 `references/figma-handoff.md`，只写指定页面，把所有语言放进同一尺寸的组件 frame，按 `主标题` / `标题装饰 / <类型>` / `副标题 / 底` / `副标题 / 文字` 独立层重新组装，不直接复制现成设计稿，不碰其他页面与现有母版/实例。所有授权页面的所有语言变体统一处理；写后执行跨页 audit，校验结构、几何、填充、主标题无外发光、副标题底适配、装饰拆分且底层完整、其他页面未变。
 
 ## Scripts
 
@@ -77,6 +78,16 @@ python3 scripts/check_render_fidelity.py \
   --base task/raw-1x/en-title-logo-raw.png \
   --scaled task/raw-2x/en-title-logo-raw.png \
   --report task/fidelity-report.json
+
+python3 scripts/check_pc_parity.py \
+  --mobile task/out/en-main-title.png \
+  --pc task/raw/en-title-raw.png \
+  --report task/pc-parity-report.json
+
+# split_layers: 逐行原稿；split_cut: --cut-x
+python3 scripts/check_pc_parity.py \
+  --mobile task/out/cn-main-title.png \
+  --pc-lines task/raw/cn-line1-title-raw.png,task/raw/cn-line2-title-raw.png
 
 python3 scripts/compose_frames.py \
   --spec task/compose.json --raw-dir task/raw --out task/out
@@ -109,6 +120,7 @@ Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--
 - `references/language-rules.md` — 12-language break guidance, known pitfalls, font warnings, Mivo escalation.
 - `references/photocraft.md` — PhotoCraft CLI/MCP patterns, memory flags, coordinate semantics.
 - `references/figma-handoff.md` — page authorization gate, component structure, stale-ID rule.
+- `references/pc-parity.md` — PC→移动端笔画比对步骤与判定阈值。
 - `references/pitfalls.md` — 踩坑日志（按关键词搜索，不默认整份加载）。
 - `examples/xmas-2026/compose.json` — 750x586、12 语言固定框合成配置参考。
 
@@ -126,4 +138,5 @@ Use `--cli PATH` or `PHOTOCRAFT_CLI` when `photocraft-cli` is not on `PATH`. `--
 - Resolution: `@2x` assets are rendered directly from full-resolution source layers or a fidelity-checked PhotoCraft 2x canvas; any pass that fails 2x fidelity must fall back to 1x raw and record `render_2x_rejected: true` + `render_2x_note` (no silent 1x→2x upscale). If the result is still blurry after that, only use AI super-resolution/redraw when the user explicitly approves it as a fallback; never default to generative redraw of text.
 - `manifest.json` records source files, raw alpha bounds, cut positions, scales, display coordinates, output names, and whether each `@2x` layer came from a 2x source or an explicitly documented 1x fallback.
 - `validation-report.json` and `layers-validation-report.json` must pass before any Figma write; the post-write Figma audit must also pass across every authorized page and language variant.
+- `pc-parity-report.json` must be `ok: true` for every language before any Figma write — the reflowed mobile strokes must match the PC source exactly (no missing, extra, deformed or misplaced strokes, including stroke deformations and punctuation).
 - Keep the generated previews/contact sheet available for the user to inspect; do not claim success without visual review.
