@@ -154,6 +154,14 @@ def validate_language(code, language, info, nodes, parents, paths):
 
         check_node(title_id)
 
+        def subtree(node_id):
+            out = {node_id}
+            for child in nodes.get(node_id, {}).get("children") or []:
+                out |= subtree(child.get("id"))
+            return out
+
+        title_subtree = subtree(title_id)
+        allowed_kinds = {"outerglow", "outergloweffect", "dropshadow", "dropshadoweffect"}
         disabled = set()
         for command in pass_spec.get("commands", []):
             if command.get("cmd") != "layer.setEffectsVisible":
@@ -161,10 +169,20 @@ def validate_language(code, language, info, nodes, parents, paths):
             params = command.get("params") or {}
             layer_id = params.get("layer")
             index = params.get("index")
+            if not isinstance(layer_id, int):
+                try:
+                    layer_id = resolve_ref(layer_id, nodes, paths)
+                except SystemExit:
+                    layer_id = None
             node = nodes.get(layer_id)
             if node is None:
                 errors.append(
                     f"{code}/{name}: setEffectsVisible references unknown layer {layer_id}"
+                )
+                continue
+            if layer_id not in title_subtree:
+                errors.append(
+                    f"{code}/{name}: setEffectsVisible layer {layer_id} is outside the title subtree"
                 )
                 continue
             items = (node.get("effects") or {}).get("items") or []
@@ -174,6 +192,12 @@ def validate_language(code, language, info, nodes, parents, paths):
                 )
                 continue
             if params.get("visible") is False:
+                kind = str(items[index].get("kind", "")).replace(" ", "").lower()
+                if kind not in allowed_kinds:
+                    errors.append(
+                        f"{code}/{name}: setEffectsVisible may only disable Outer Glow / Drop Shadow, got {items[index].get('kind')!r} on layer {layer_id} index {index}"
+                    )
+                    continue
                 disabled.add((layer_id, index))
         for layer_id, index in enabled_outer_glows(nodes[title_id], nodes, parents, excluded):
             if (layer_id, index) not in disabled:

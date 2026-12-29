@@ -171,14 +171,27 @@ def compare_pair(pc_img, mobile_img, args):
     }
 
 
-def parse_line_boxes(value):
+def parse_line_boxes(value, height):
     boxes = []
     for chunk in value.split(","):
         chunk = chunk.strip()
         if not chunk:
             continue
-        y0, y1 = chunk.split(":")
-        boxes.append((int(y0), int(y1)))
+        try:
+            y0_text, y1_text = chunk.split(":")
+            y0, y1 = int(y0_text), int(y1_text)
+        except ValueError:
+            raise SystemExit(f"invalid --line-boxes entry {chunk!r}; expected y0:y1")
+        if not (0 <= y0 < y1 <= height):
+            raise SystemExit(
+                f"--line-boxes entry {chunk!r} out of range 0..{height} or not increasing"
+            )
+        boxes.append((y0, y1))
+    if not boxes:
+        raise SystemExit("--line-boxes parsed to no bands")
+    for prev, cur in zip(boxes, boxes[1:]):
+        if cur[0] < prev[1]:
+            raise SystemExit("--line-boxes bands must be ordered top-to-bottom and not overlap")
     return boxes
 
 
@@ -216,7 +229,8 @@ def main():
     ap.add_argument(
         "--cut-x",
         type=float,
-        help="vertical cut position in --pc pixel space (1x raw coords; double it if --pc is 2x)",
+        help="vertical cut x position in the same pixel coordinates as --pc "
+        "(1x raw: pass the 1x value; if --pc is the 2x raw, double it)",
     )
     ap.add_argument("--language", help="language code for the report entry (default: infer from --mobile)")
     ap.add_argument("--min-iou", type=float, default=0.85)
@@ -227,8 +241,8 @@ def main():
     ap.add_argument("--max-aspect-diff", type=float, default=0.03, help="max relative aspect ratio change (rounding of split-line scaling is ~2%)")
     ap.add_argument("--min-gap", type=int, default=6, help="min fully transparent row gap between stacked lines")
     ap.add_argument("--line-boxes", help="explicit mobile line bands y0:y1,y2:y3 (overrides --min-gap)")
-    ap.add_argument("--min-component-area", type=int, default=20)
-    ap.add_argument("--min-component-recall", type=float, default=0.6)
+    ap.add_argument("--min-component-area", type=int, default=8)
+    ap.add_argument("--min-component-recall", type=float, default=0.85)
     ap.add_argument("--report", help="aggregated JSON report path (merged by language)")
     args = ap.parse_args()
 
@@ -236,6 +250,8 @@ def main():
         raise SystemExit("--pc-lines and --cut-x are mutually exclusive")
     if args.cut_x is not None and not args.pc:
         raise SystemExit("--cut-x requires --pc")
+    if args.line_boxes and not args.pc_lines:
+        raise SystemExit("--line-boxes is only valid together with --pc-lines")
     if not (args.pc or args.pc_lines or args.cut_x is not None):
         raise SystemExit("provide --pc, --pc-lines, or --cut-x")
 
@@ -246,7 +262,7 @@ def main():
 
     def mobile_bands():
         if args.line_boxes:
-            boxes = parse_line_boxes(args.line_boxes)
+            boxes = parse_line_boxes(args.line_boxes, mobile.height)
             return [mobile.crop((0, y0, mobile.width, y1)) for y0, y1 in boxes]
         return split_rows(mobile, min_gap=args.min_gap)
 

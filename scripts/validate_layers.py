@@ -49,8 +49,12 @@ def decoration_stroke_errors(main_layer, deco_layer, layers_dir, frame_w, frame_
 
     Per the decoration rule, anything that touches the letter strokes or fills a
     gap inside them is a stroke deformation and must stay inside 主标题. The
-    canvas is 2x, so the 1-2px adjacency tolerance at 1x is 2-4px here.
+    canvas is 2x, so a 2px adjacency tolerance at 1x becomes a 4px radius here.
+    Layers marked independent_decoration (source-level alpha check passed) are
+    trusted and skipped.
     """
+    if deco_layer.get("independent_decoration"):
+        return []
     main_canvas = frame_alpha_canvas(main_layer, layers_dir, frame_w, frame_h)
     deco_canvas = frame_alpha_canvas(deco_layer, layers_dir, frame_w, frame_h)
     if main_canvas is None or deco_canvas is None:
@@ -61,7 +65,7 @@ def decoration_stroke_errors(main_layer, deco_layer, layers_dir, frame_w, frame_
         return []
     main_mask = main_canvas > 20
     overlap = float((deco_mask & main_mask).sum()) / total
-    near = float((deco_mask & _dilate(main_mask, 2)).sum()) / total
+    near = float((deco_mask & _dilate(main_mask, 4)).sum()) / total
     name = deco_layer.get("name", "decoration")
     if overlap >= 0.005:
         return [

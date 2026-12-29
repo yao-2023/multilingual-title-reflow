@@ -1279,5 +1279,246 @@ class PipelineTests(unittest.TestCase):
             self.assertNotEqual(invalid.returncode, 0)
 
 
+    def test_validate_layers_stroke_gap_and_allowlist(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "out"
+            out.mkdir()
+            write_png(out / "xx-main@2x.png", (400, 200), [(0, 0, 400, 200)])
+            write_png(out / "xx-main.png", (200, 100), [(0, 0, 200, 100)])
+            write_png(out / "xx-sub@2x.png", (400, 40), [(0, 0, 400, 40)])
+            write_png(out / "xx-sub.png", (200, 20), [(0, 0, 200, 20)])
+            # 2x gap = 1px at 1x: main ends at x=420 (20+400); deco starts at 422
+            write_png(out / "xx-deco@2x.png", (50, 50), [(0, 0, 50, 50)])
+            write_png(out / "xx-deco.png", (25, 25), [(0, 0, 25, 25)])
+
+            manifest = {
+                "schema_version": 2,
+                "frame": {"width": 750, "height": 586},
+                "languages": {
+                    "xx": {
+                        "layers": [
+                            {"slug": "main-title", "name": "主标题", "x": 10, "y": 10, "w": 200, "h": 100,
+                             "file": "xx-main.png", "file_2x": "xx-main@2x.png"},
+                            {"slug": "title-deco", "name": "标题装饰 / 蜡烛", "x": 211, "y": 10, "w": 25, "h": 25,
+                             "file": "xx-deco.png", "file_2x": "xx-deco@2x.png"},
+                            {"slug": "subtitle-text", "name": "副标题 / 文字", "kind": "text", "x": 10, "y": 120,
+                             "w": 200, "h": 20, "text_content": "·", "figma_font_family": "Noto Sans",
+                             "font_size": 20, "file": "xx-sub.png", "file_2x": "xx-sub@2x.png"},
+                        ]
+                    }
+                },
+            }
+            manifest_path = out / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            report_path = out / "report.json"
+
+            gap = run_script("validate_layers.py", "--manifest", manifest_path, "--layers-dir", out, "--report", report_path)
+            self.assertNotEqual(gap.returncode, 0)
+            errors = json.loads(report_path.read_text())["errors"]
+            self.assertTrue(any("touches main title strokes" in e for e in errors), errors)
+
+            manifest["languages"]["xx"]["layers"][1]["independent_decoration"] = True
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            allowed = run_script("validate_layers.py", "--manifest", manifest_path, "--layers-dir", out, "--report", report_path)
+            self.assertEqual(allowed.returncode, 0, allowed.stderr + allowed.stdout)
+
+    def test_validate_layers_large_hole_is_flagged(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "out"
+            out.mkdir()
+            main = Image.new("RGBA", (800, 800), (255, 255, 255, 255))
+            main.paste((255, 255, 255, 0), (200, 200, 600, 600))
+            main.save(out / "xx-main@2x.png")
+            main.resize((400, 400)).save(out / "xx-main.png")
+            write_png(out / "xx-deco@2x.png", (400, 400), [(0, 0, 400, 400)])
+            write_png(out / "xx-deco.png", (200, 200), [(0, 0, 200, 200)])
+            write_png(out / "xx-sub@2x.png", (400, 40), [(0, 0, 400, 40)])
+            write_png(out / "xx-sub.png", (200, 20), [(0, 0, 200, 20)])
+            manifest = {
+                "schema_version": 2,
+                "frame": {"width": 750, "height": 586},
+                "languages": {
+                    "xx": {
+                        "layers": [
+                            {"slug": "main-title", "name": "主标题", "x": 10, "y": 10, "w": 400, "h": 400,
+                             "file": "xx-main.png", "file_2x": "xx-main@2x.png"},
+                            {"slug": "title-deco", "name": "标题装饰 / 大块", "x": 110, "y": 110, "w": 200, "h": 200,
+                             "file": "xx-deco.png", "file_2x": "xx-deco@2x.png"},
+                            {"slug": "subtitle-text", "name": "副标题 / 文字", "kind": "text", "x": 10, "y": 430,
+                             "w": 200, "h": 20, "text_content": "·", "figma_font_family": "Noto Sans",
+                             "font_size": 20, "file": "xx-sub.png", "file_2x": "xx-sub@2x.png"},
+                        ]
+                    }
+                },
+            }
+            manifest_path = out / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            report_path = out / "report.json"
+            res = run_script("validate_layers.py", "--manifest", manifest_path, "--layers-dir", out, "--report", report_path)
+            self.assertNotEqual(res.returncode, 0)
+            errors = json.loads(report_path.read_text())["errors"]
+            self.assertTrue(any("underlying main title" in e for e in errors), errors)
+
+    def test_check_pc_parity_partial_component_and_tiny_dot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pc = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+            pc.paste((255, 255, 255, 255), (10, 20, 110, 80))
+            pc.paste((255, 255, 255, 255), (185, 70, 195, 80))  # 10x10 dot block
+            pc.paste((255, 255, 255, 255), (190, 10, 194, 14))  # 4x4 tiny dot
+            pc_path = root / "xx-title-raw.png"
+            pc.save(pc_path)
+            mobile_path = root / "xx-main-title.png"
+            pc.save(mobile_path)
+
+            good = run_script("check_pc_parity.py", "--mobile", mobile_path, "--pc", pc_path)
+            self.assertEqual(good.returncode, 0, good.stderr + good.stdout)
+
+            partial = pc.copy()
+            px = partial.load()
+            for y in range(73, 80):
+                for x in range(185, 195):
+                    px[x, y] = (0, 0, 0, 0)
+            partial_path = root / "xx-partial.png"
+            partial.save(partial_path)
+            res = run_script("check_pc_parity.py", "--mobile", partial_path, "--pc", pc_path)
+            self.assertNotEqual(res.returncode, 0)
+            payload = json.loads(res.stdout)
+            self.assertTrue(payload["pairs"][0]["missing_components"], payload["pairs"][0])
+
+            no_tiny = pc.copy()
+            px2 = no_tiny.load()
+            for y in range(10, 14):
+                for x in range(190, 194):
+                    px2[x, y] = (0, 0, 0, 0)
+            no_tiny_path = root / "xx-no-tiny.png"
+            no_tiny.save(no_tiny_path)
+            res2 = run_script("check_pc_parity.py", "--mobile", no_tiny_path, "--pc", pc_path)
+            self.assertNotEqual(res2.returncode, 0)
+
+    def test_check_pc_parity_rejects_bad_line_boxes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pc = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+            pc.paste((255, 255, 255, 255), (10, 20, 90, 80))
+            pc.paste((255, 255, 255, 255), (110, 20, 190, 80))
+            pc_path = root / "xx-title-raw.png"
+            pc.save(pc_path)
+            mobile = Image.new("RGBA", (64, 120), (0, 0, 0, 0))
+            mobile.paste((255, 255, 255, 255), (0, 0, 64, 48))
+            mobile.paste((255, 255, 255, 255), (0, 60, 64, 108))
+            mobile_path = root / "xx-main-title.png"
+            mobile.save(mobile_path)
+
+            bad_boxes = run_script(
+                "check_pc_parity.py", "--mobile", mobile_path, "--pc-lines", f"{pc_path},{pc_path}",
+                "--line-boxes", "0:40,10:60",
+            )
+            self.assertNotEqual(bad_boxes.returncode, 0)
+            self.assertIn("--line-boxes", bad_boxes.stderr + bad_boxes.stdout)
+
+            boxes_without_lines = run_script(
+                "check_pc_parity.py", "--mobile", mobile_path, "--pc", pc_path,
+                "--line-boxes", "0:48,60:108",
+            )
+            self.assertNotEqual(boxes_without_lines.returncode, 0)
+
+
+    def test_validate_title_plan_rejects_non_glow_effect_and_foreign_layer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            info = {
+                "width": 100,
+                "height": 100,
+                "layers": [
+                    {
+                        "id": 1,
+                        "name": "KR",
+                        "kind": "Group",
+                        "children": [
+                            {
+                                "id": 2,
+                                "name": "主标",
+                                "kind": "Group",
+                                "children": [
+                                    {
+                                        "id": 3,
+                                        "name": "底层",
+                                        "kind": "Pixel",
+                                        "visible": True,
+                                        "effects": {
+                                            "items": [
+                                                {"kind": "Outer Glow", "enabled": True},
+                                                {"kind": "Bevel & Emboss", "enabled": True},
+                                            ]
+                                        },
+                                    }
+                                ],
+                            },
+                            {
+                                "id": 5,
+                                "name": "色阶 1",
+                                "kind": "Adjustment",
+                                "visible": True,
+                                "clipped": True,
+                            },
+                        ],
+                    }
+                ],
+            }
+            info_path = root / "psd_info.json"
+            info_path.write_text(json.dumps(info), encoding="utf-8")
+
+            def make_plan(commands):
+                return {
+                    "schema_version": 1,
+                    "languages": {
+                        "kr": {
+                            "group": 1,
+                            "passes": [
+                                {
+                                    "name": "title-style-noglow",
+                                    "role": "title_style",
+                                    "output": "kr-title-raw.png",
+                                    "render_scale": 2,
+                                    "title_group": 2,
+                                    "excluded_layers": [],
+                                    "isolate_children": {"1": [2, 5], "2": [3]},
+                                    "commands": commands,
+                                }
+                            ],
+                        }
+                    },
+                }
+
+            def run_validate(plan):
+                path = root / "plan.json"
+                path.write_text(json.dumps(plan), encoding="utf-8")
+                return run_script("validate_title_plan.py", "--plan", path, "--info-json", info_path)
+
+            base = make_plan([
+                {"cmd": "layer.setEffectsVisible", "params": {"layer": 3, "index": 0, "visible": False}}
+            ])
+            self.assertEqual(run_validate(base).returncode, 0)
+
+            bevel = make_plan([
+                {"cmd": "layer.setEffectsVisible", "params": {"layer": 3, "index": 0, "visible": False}},
+                {"cmd": "layer.setEffectsVisible", "params": {"layer": 3, "index": 1, "visible": False}},
+            ])
+            res = run_validate(bevel)
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("may only disable Outer Glow / Drop Shadow", res.stdout)
+
+            foreign = make_plan([
+                {"cmd": "layer.setEffectsVisible", "params": {"layer": 3, "index": 0, "visible": False}},
+                {"cmd": "layer.setEffectsVisible", "params": {"layer": 5, "index": 0, "visible": False}},
+            ])
+            res2 = run_validate(foreign)
+            self.assertNotEqual(res2.returncode, 0)
+            self.assertIn("outside the title subtree", res2.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
