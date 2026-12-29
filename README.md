@@ -15,7 +15,7 @@
 
 - 主标题保留完整 PSD 样式层（纹理、Multiply/Overlay、剪贴形状、色阶调整），只用 PhotoCraft `layer.setEffectsVisible` 关闭 Outer Glow，不代码硬抠。
 - 主副标题按语种规则换行；副标题文字保持 Figma 可编辑 TEXT，副标题底独立成层。
-- 装饰（Heartopia Logo、独立图标、星点等）按移除测试独立拆层，底层保持完整，按 PSD 相对位置映射落位。
+- 只有与笔画不相连、移除后语义与字形仍完整的独立元素（Heartopia Logo、独立图标、独立蜡烛等）才拆成装饰层；与文字笔画相连或构成字形/标点的（帽子、蝙蝠、骷髅星点、闪光、三角、横条、椭圆、笔画、逗号、撇号、i 的点、问号下的点）属于笔画变形，必须并回主标题，不能拆层。
 - PSD 矢量装饰使用 PhotoCraft 2x 画布重渲染；每个 2x pass 通过 `check_render_fidelity.py` 与 1x raw 对比，发现结构异常时显式回退并记录原因。
 - 所有语言共用同一固定尺寸 frame；写前本地校验，写后 Figma 审计；只允许修改用户明确指定的页面。
 

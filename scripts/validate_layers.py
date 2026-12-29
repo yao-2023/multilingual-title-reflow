@@ -60,13 +60,13 @@ def decoration_underlay_errors(main_layer, deco_layer, layers_dir, frame_w, fram
     if near_ratio < 0.2:
         return []
     coverage = float((deco_mask & main_mask).sum()) / total
-    # Small floating decorations (stars/sparkles) can sit near the title edge and
-    # naturally overlap a few percent of title ink; a punched-out hole has ~0.
-    if coverage < 0.02:
+    if coverage >= 0.02:
         return [
-            f"{deco_layer.get('name', 'decoration')}: decoration overlaps main title but underlying main title is incomplete (coverage={coverage:.2f})"
+            f"{deco_layer.get('name', 'decoration')}: overlaps main title strokes ({coverage:.0%}) - stroke deformation belongs inside 主标题, do not split as a decoration layer"
         ]
-    return []
+    return [
+        f"{deco_layer.get('name', 'decoration')}: decoration overlaps main title but underlying main title is incomplete (coverage={coverage:.2f})"
+    ]
 
 
 def subtitle_fit_errors(text_layer, bg_layer, info, layers_dir):
