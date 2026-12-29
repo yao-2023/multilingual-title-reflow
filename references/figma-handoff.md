@@ -95,5 +95,5 @@ If a language required Mivo regeneration, keep the regenerated title clearly lab
 When the PSD glow was turned off for reflow, add it back as an editable Figma effect instead of baking it:
 
 - A Drop Shadow on an image-filled rectangle follows the rectangle bounds, not the image alpha — wrap the main-title image in a group named `主标题` (child `主标题 / 图像`, group at bottom of the variant) and put the `DROP_SHADOW` effect on the group.
-- Read the enabled PSD `DropShadow` effects (skip the dark crisp shadow already baked into the render), scale color/opacity/size/spread/distance by the title scale, and apply per language only what the PSD has enabled (some languages have no glow; CN/KR only the small blue one; others blue + large purple).
+- Read the PSD `DropShadow` effects (skip the dark crisp shadow already baked into the render), scale color/opacity/size/spread/distance by the title scale. Follow what the PC side visually shows: if the PSD has a language's glow disabled but the PC component shows it (cn/en/kr in this run), add it anyway — the default set is the small blue glow plus the large purple glow.
 - Keep the effects editable (do not flatten); re-run the audit with the group structure and expected effect counts.
