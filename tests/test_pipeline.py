@@ -324,6 +324,7 @@ class PipelineTests(unittest.TestCase):
                 image.save(path)
 
             main = Image.new("RGBA", (400, 200), (255, 255, 255, 255))
+            # Hole exactly under the decoration (main is placed at 10,10; deco at 80,30).
             main.paste((255, 255, 255, 0), (140, 40, 240, 140))
             main.save(out / "xx-main@2x.png")
             main.resize((200, 100)).save(out / "xx-main.png")
@@ -405,6 +406,21 @@ class PipelineTests(unittest.TestCase):
 
             solid("xx-main@2x.png", (400, 200))
             solid("xx-main.png", (200, 100))
+            deformation = run_script(
+                "validate_layers.py",
+                "--manifest",
+                manifest_path,
+                "--layers-dir",
+                out,
+                "--report",
+                report_path,
+            )
+            self.assertNotEqual(deformation.returncode, 0)
+            errors = json.loads(report_path.read_text())["errors"]
+            self.assertTrue(any("overlaps main title strokes" in error for error in errors), errors)
+
+            manifest["languages"]["xx"]["layers"][1]["x"] = 600
+            manifest["languages"]["xx"]["layers"][1]["y"] = 400
             solid("xx-bg@2x.png", (420, 220))
             solid("xx-bg.png", (210, 110))
             manifest["languages"]["xx"]["layers"][3]["h"] = 110
@@ -1059,6 +1075,208 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertIn("修改竖版标题字", description_line)
         self.assertIn("触发", description_line)
+
+
+    def test_check_pc_parity_catches_stretch_and_small_component_loss(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pc = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+            pc.paste((255, 255, 255, 255), (10, 20, 110, 80))
+            pc.paste((255, 255, 255, 255), (120, 20, 180, 60))
+            pc.paste((255, 255, 255, 255), (185, 70, 195, 80))
+            pc_path = root / "xx-title-raw.png"
+            pc.save(pc_path)
+            mobile = pc.resize((160, 80), Image.Resampling.LANCZOS)
+            mobile_path = root / "xx-main-title.png"
+            mobile.save(mobile_path)
+            report_path = root / "pc-parity-report.json"
+
+            good = run_script(
+                "check_pc_parity.py",
+                "--mobile", mobile_path,
+                "--pc", pc_path,
+                "--language", "xx",
+                "--report", report_path,
+            )
+            self.assertEqual(good.returncode, 0, good.stderr + good.stdout)
+            data = json.loads(report_path.read_text())
+            self.assertEqual(set(data["languages"]), {"xx"})
+            self.assertTrue(data["ok"])
+            self.assertIn("sha256", data["languages"]["xx"]["mobile"])
+
+            second = run_script(
+                "check_pc_parity.py",
+                "--mobile", mobile_path,
+                "--pc", pc_path,
+                "--language", "yy",
+                "--report", report_path,
+            )
+            self.assertEqual(second.returncode, 0, second.stderr + second.stdout)
+            data = json.loads(report_path.read_text())
+            self.assertEqual(set(data["languages"]), {"xx", "yy"})
+
+            stretched = mobile.resize((int(mobile.width * 1.10), mobile.height))
+            stretched_path = root / "xx-stretched.png"
+            stretched.save(stretched_path)
+            bad = run_script(
+                "check_pc_parity.py",
+                "--mobile", stretched_path,
+                "--pc", pc_path,
+                "--language", "xx",
+            )
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertFalse(json.loads(bad.stdout)["pairs"][0]["aspect_ok"])
+
+            no_dot = mobile.copy()
+            px = no_dot.load()
+            for y in range(50, 80):
+                for x in range(146, 160):
+                    px[x, y] = (0, 0, 0, 0)
+            no_dot_path = root / "xx-no-dot.png"
+            no_dot.save(no_dot_path)
+            lost = run_script(
+                "check_pc_parity.py",
+                "--mobile", no_dot_path,
+                "--pc", pc_path,
+                "--language", "xx",
+            )
+            self.assertNotEqual(lost.returncode, 0)
+            lost_entry = json.loads(lost.stdout)
+            self.assertTrue(lost_entry["pairs"][0]["missing_components"])
+
+    def test_check_pc_parity_cut_x_and_line_boxes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pc = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+            pc.paste((255, 255, 255, 255), (10, 20, 90, 80))
+            pc.paste((255, 255, 255, 255), (110, 20, 190, 80))
+            pc_path = root / "xx-title-raw.png"
+            pc.save(pc_path)
+
+            mobile = Image.new("RGBA", (64, 120), (0, 0, 0, 0))
+            mobile.paste((255, 255, 255, 255), (0, 0, 64, 48))
+            mobile.paste((255, 255, 255, 255), (0, 60, 64, 108))
+            mobile_path = root / "xx-main-title.png"
+            mobile.save(mobile_path)
+
+            ok = run_script(
+                "check_pc_parity.py",
+                "--mobile", mobile_path,
+                "--pc", pc_path,
+                "--cut-x", 100,
+                "--language", "xx",
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr + ok.stdout)
+
+            bad_cut = run_script(
+                "check_pc_parity.py",
+                "--mobile", mobile_path,
+                "--pc", pc_path,
+                "--cut-x", 500,
+            )
+            self.assertNotEqual(bad_cut.returncode, 0)
+
+            both = run_script(
+                "check_pc_parity.py",
+                "--mobile", mobile_path,
+                "--pc", pc_path,
+                "--pc-lines", f"{pc_path},{pc_path}",
+                "--cut-x", 100,
+            )
+            self.assertNotEqual(both.returncode, 0)
+
+            boxes = run_script(
+                "check_pc_parity.py",
+                "--mobile", mobile_path,
+                "--pc-lines", f"{pc_path},{pc_path}",
+                "--line-boxes", "0:48,60:108",
+                "--language", "xx",
+            )
+            # pc-lines here are whole images (aspect mismatch with the bands), so it should still fail the aspect check,
+            # but parsing must not crash and bands must be taken from --line-boxes.
+            payload = json.loads(boxes.stdout)
+            self.assertEqual(len(payload["pairs"]), 2)
+            self.assertEqual(payload["pairs"][0]["pair"], "line1")
+
+    def test_plan_title_style_disable_effect_index(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            info = {
+                "width": 100,
+                "height": 100,
+                "layers": [
+                    {
+                        "id": 1,
+                        "name": "KR",
+                        "kind": "Group",
+                        "children": [
+                            {
+                                "id": 2,
+                                "name": "主标",
+                                "kind": "Group",
+                                        "effects": {
+                                            "items": [
+                                                {"kind": "Outer Glow", "enabled": True},
+                                                {"kind": "Drop Shadow", "enabled": True},
+                                            ]
+                                        },
+                                "children": [
+                                    {
+                                        "id": 3,
+                                        "name": "底层",
+                                        "kind": "Pixel",
+                                        "visible": True,
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+            info_path = root / "psd_info.json"
+            info_path.write_text(json.dumps(info), encoding="utf-8")
+            plan_path = root / "kr-plan.json"
+            result = run_script(
+                "plan_title_style.py",
+                "--info-json", info_path,
+                "--language", "kr",
+                "--group", "KR",
+                "--title", "主标",
+                "--output", "kr-title-raw.png",
+                "--plan-out", plan_path,
+                "--disable-effect-index", "1",
+            )
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            summary = json.loads(result.stdout)
+            self.assertEqual(summary["disabled_effects"], 2)
+            plan = json.loads(plan_path.read_text())
+            commands = plan["languages"]["kr"]["passes"][0]["commands"]
+            self.assertEqual(
+                commands,
+                [
+                    {"cmd": "layer.setEffectsVisible", "params": {"layer": 2, "index": 0, "visible": False}},
+                    {"cmd": "layer.setEffectsVisible", "params": {"layer": 2, "index": 1, "visible": False}},
+                ],
+            )
+            valid = run_script(
+                "validate_title_plan.py",
+                "--plan", plan_path,
+                "--info-json", info_path,
+            )
+            self.assertEqual(valid.returncode, 0, valid.stderr + valid.stdout)
+
+            bad_plan = json.loads(plan_path.read_text())
+            bad_plan["languages"]["kr"]["passes"][0]["commands"].append(
+                {"cmd": "layer.setEffectsVisible", "params": {"layer": 2, "index": 9, "visible": False}}
+            )
+            bad_path = root / "kr-bad-plan.json"
+            bad_path.write_text(json.dumps(bad_plan), encoding="utf-8")
+            invalid = run_script(
+                "validate_title_plan.py",
+                "--plan", bad_path,
+                "--info-json", info_path,
+            )
+            self.assertNotEqual(invalid.returncode, 0)
 
 
 if __name__ == "__main__":

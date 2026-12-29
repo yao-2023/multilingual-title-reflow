@@ -35,15 +35,22 @@ def frame_alpha_canvas(layer, layers_dir, frame_w, frame_h):
     return canvas
 
 
-def decoration_underlay_errors(main_layer, deco_layer, layers_dir, frame_w, frame_h):
-    mx, my, mw, mh = [float(main_layer.get(k, 0)) for k in ("x", "y", "w", "h")]
-    dx, dy, dw, dh = [float(deco_layer.get(k, 0)) for k in ("x", "y", "w", "h")]
-    ix = max(0.0, min(mx + mw, dx + dw) - max(mx, dx))
-    iy = max(0.0, min(my + mh, dy + dh) - max(my, dy))
-    # A decoration mostly outside the title box (for example a logo placed above
-    # the title) cannot prove that the title underneath was punched out.
-    if dw <= 0 or dh <= 0 or (ix * iy) / (dw * dh) < 0.6:
-        return []
+def _dilate(mask, radius):
+    if radius <= 0:
+        return mask
+    size = radius * 2 + 1
+    return np.array(
+        Image.fromarray(mask.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(size))
+    ) > 0
+
+
+def decoration_stroke_errors(main_layer, deco_layer, layers_dir, frame_w, frame_h):
+    """Flag split-out decorations that touch/overlap main title ink.
+
+    Per the decoration rule, anything that touches the letter strokes or fills a
+    gap inside them is a stroke deformation and must stay inside 主标题. The
+    canvas is 2x, so the 1-2px adjacency tolerance at 1x is 2-4px here.
+    """
     main_canvas = frame_alpha_canvas(main_layer, layers_dir, frame_w, frame_h)
     deco_canvas = frame_alpha_canvas(deco_layer, layers_dir, frame_w, frame_h)
     if main_canvas is None or deco_canvas is None:
@@ -53,20 +60,18 @@ def decoration_underlay_errors(main_layer, deco_layer, layers_dir, frame_w, fram
     if total == 0:
         return []
     main_mask = main_canvas > 20
-    dilated = np.array(
-        Image.fromarray((main_mask.astype(np.uint8) * 255)).filter(ImageFilter.MaxFilter(15))
-    ) > 0
-    near_ratio = float((deco_mask & dilated).sum()) / total
-    if near_ratio < 0.2:
-        return []
-    coverage = float((deco_mask & main_mask).sum()) / total
-    if coverage >= 0.02:
+    overlap = float((deco_mask & main_mask).sum()) / total
+    near = float((deco_mask & _dilate(main_mask, 2)).sum()) / total
+    name = deco_layer.get("name", "decoration")
+    if overlap >= 0.005:
         return [
-            f"{deco_layer.get('name', 'decoration')}: overlaps main title strokes ({coverage:.0%}) - stroke deformation belongs inside 主标题, do not split as a decoration layer"
+            f"{name}: overlaps main title strokes ({overlap:.0%}) - stroke deformation belongs inside 主标题, do not split as a decoration layer"
         ]
-    return [
-        f"{deco_layer.get('name', 'decoration')}: decoration overlaps main title but underlying main title is incomplete (coverage={coverage:.2f})"
-    ]
+    if near >= 0.02:
+        return [
+            f"{name}: touches main title strokes ({near:.0%}) - if it is a stroke deformation merge it into 主标题; otherwise the underlying main title is incomplete (punched out) and must be restored"
+        ]
+    return []
 
 
 def subtitle_fit_errors(text_layer, bg_layer, info, layers_dir):
@@ -207,7 +212,7 @@ def main():
             for layer in layers:
                 if str(layer.get("name", "")).startswith("标题装饰 /"):
                     lang_errors.extend(
-                        decoration_underlay_errors(main_layer, layer, layers_dir, frame_w, frame_h)
+                        decoration_stroke_errors(main_layer, layer, layers_dir, frame_w, frame_h)
                     )
         subtitle_bg = layers_by_name.get("副标题 / 底")
         if subtitle_bg is None:

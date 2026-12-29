@@ -71,7 +71,7 @@ The main-title group in the PSD is usually a stack, not a single layer: base gly
 
 - Build the title pass with `scripts/plan_title_style.py` (`role: "title_style"`). It keeps every visible child of the title group and every visible clipped sibling in the language group.
 - Exclude independent decorations (for example the KR icon or a Heartopia script logo) with `--exclude`; export them as separate layers and never punch holes in the title.
-- The generator emits `layer.setEffectsVisible` (`visible: false`) only for enabled Outer Glow effects. Keep stroke, inner shadow, bevel and drop shadow intact.
+- The generator emits `layer.setEffectsVisible` (`visible: false`) for enabled Outer Glow effects plus any `--disable-effect-index` indices (used when a large colored Drop Shadow acts as glow). Keep stroke, inner shadow, bevel and the small dark drop shadow intact.
 - Validate the plan with `scripts/validate_title_plan.py` before rendering. Missing visible style children, missing clipped adjustments, leaked excluded layers or still-enabled Outer Glow all fail the check.
 - Any Mivo reference image for regenerating a two-line title must be rendered from this complete-style, glow-off raw output, never from a base-only or glowed export.
 

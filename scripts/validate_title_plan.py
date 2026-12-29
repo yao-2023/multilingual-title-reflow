@@ -159,8 +159,22 @@ def validate_language(code, language, info, nodes, parents, paths):
             if command.get("cmd") != "layer.setEffectsVisible":
                 continue
             params = command.get("params") or {}
+            layer_id = params.get("layer")
+            index = params.get("index")
+            node = nodes.get(layer_id)
+            if node is None:
+                errors.append(
+                    f"{code}/{name}: setEffectsVisible references unknown layer {layer_id}"
+                )
+                continue
+            items = (node.get("effects") or {}).get("items") or []
+            if not isinstance(index, int) or index < 0 or index >= len(items):
+                errors.append(
+                    f"{code}/{name}: setEffectsVisible index {index} out of range for layer {layer_id} ({len(items)} effects)"
+                )
+                continue
             if params.get("visible") is False:
-                disabled.add((params.get("layer"), params.get("index")))
+                disabled.add((layer_id, index))
         for layer_id, index in enabled_outer_glows(nodes[title_id], nodes, parents, excluded):
             if (layer_id, index) not in disabled:
                 errors.append(

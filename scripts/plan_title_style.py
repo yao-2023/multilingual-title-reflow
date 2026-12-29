@@ -98,7 +98,16 @@ def outer_glow_commands(node, nodes, parents, excluded):
     return commands
 
 
-def build_plan(info, language, group_ref, title_ref, exclude_refs, output, render_scale=2):
+def build_plan(
+    info,
+    language,
+    group_ref,
+    title_ref,
+    exclude_refs,
+    output,
+    render_scale=2,
+    disable_effect_indices=None,
+):
     nodes, parents, paths = index_info(info)
     group_id = resolve_ref(group_ref, nodes, paths)
     title_id = resolve_ref(title_ref, nodes, paths)
@@ -132,6 +141,18 @@ def build_plan(info, language, group_ref, title_ref, exclude_refs, output, rende
 
     collect(title_id)
     commands = outer_glow_commands(nodes[title_id], nodes, parents, excluded)
+    seen = {(c["params"]["layer"], c["params"]["index"]) for c in commands}
+    for index in disable_effect_indices or []:
+        key = (title_id, int(index))
+        if key in seen:
+            continue
+        commands.append(
+            {
+                "cmd": "layer.setEffectsVisible",
+                "params": {"layer": title_id, "index": int(index), "visible": False},
+            }
+        )
+        seen.add(key)
     pass_spec = {
         "name": "title-style-noglow",
         "role": "title_style",
@@ -170,6 +191,13 @@ def main():
     parser.add_argument("--group", required=True, help="Top-level language group id or path")
     parser.add_argument("--title", required=True, help="Title group id or path")
     parser.add_argument("--exclude", action="append", default=[], help="Decoration layer id/path to exclude")
+    parser.add_argument(
+        "--disable-effect-index",
+        action="append",
+        type=int,
+        default=[],
+        help="Extra title-layer effect index to hide (e.g. a large colored Drop Shadow acting as glow); repeatable",
+    )
     parser.add_argument("--output", required=True, help="Raw PNG output filename")
     parser.add_argument("--plan-out", required=True, help="Plan JSON output path")
     parser.add_argument(
@@ -191,6 +219,7 @@ def main():
         args.exclude,
         args.output,
         render_scale=args.render_scale,
+        disable_effect_indices=args.disable_effect_index,
     )
     plan_path = Path(args.plan_out).expanduser()
     plan_path.parent.mkdir(parents=True, exist_ok=True)

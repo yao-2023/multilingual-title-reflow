@@ -83,7 +83,7 @@ The generated pass records:
 - `role: "title_style"` and `title_group` so `validate_title_plan.py` can verify the pass.
 - `isolate_children` that keeps every visible child of the title group and every visible clipped sibling of the title group inside the language group; hidden layers stay hidden.
 - `excluded_layers` for independent decorations (for example the KR icon or a Heartopia script logo) that must be exported as their own layers and not duplicated in the title.
-- `commands` with `layer.setEffectsVisible` (`visible: false`) for every enabled Outer Glow on retained layers; other effects such as stroke, inner shadow, bevel and drop shadow stay untouched.
+- `commands` with `layer.setEffectsVisible` (`visible: false`) for every enabled Outer Glow on retained layers; a large colored Drop Shadow that acts as glow (often index 0/2) is hidden via `--disable-effect-index`; other effects such as stroke, inner shadow, bevel and the small dark drop shadow stay untouched.
 - `render_scale: 2` by default (use `--render-scale 1` only when the PSD cannot fit 2x memory, and report that source limit).
 
 ```json
