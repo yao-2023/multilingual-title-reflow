@@ -37,7 +37,7 @@ On the authorized page only:
 - Keep every variant at the same fixed frame size.
 - Name variants by language code.
 - Keep these child layers separate inside each 750×586 variant, bottom to top:
-  - `主标题` — main title artwork only, with outer glow stripped.
+  - `主标题` — group wrapper (required once the glow is restored, see Glow section); child `主标题 / 图像` — the main title image only, with outer glow stripped (the glow itself stays an editable Figma effect on the group, not baked in).
   - `标题装饰 / <类型>` — one independent layer per decoration, named consistently across language variants: for example `标题装饰 / 鹿`, `标题装饰 / 圣诞棒`, `标题装饰 / 蜡烛 1`, `标题装饰 / Heartopia Logo`, `标题装饰 / 图标`. Use the actual decoration names present in that language.
   - `副标题 / 底` — subtitle background plate/glow/decorations, no text (only when the source actually has a subtitle background; never invent one).
   - `副标题 / 文字` — subtitle text only, with outer glow stripped.
@@ -65,10 +65,10 @@ Run a read-only audit after writing and before reporting success. The audit must
 
 - Re-read all pages; confirm only the authorized page/component set changed, and historical/backup/other pages keep their names and child counts.
 - Confirm variant count, IDs, names/properties, and component-set geometry are unchanged; every variant is the same fixed size (for example 750×586).
-- Confirm each variant's layer count, names, order, and geometry match the local manifest; every layer is a non-empty IMAGE fill, tight to its own alpha bbox, and fully inside the frame.
+- Confirm each variant's layer count, names, order, and geometry match the local manifest; every leaf image layer is a non-empty IMAGE fill, tight to its own alpha bbox, and fully inside the frame (`主标题` is a group wrapper whose single child `主标题 / 图像` holds the image fill).
 - Confirm main title and subtitle text have no baked outer glow, and every independent decoration (brand logos/scripts, stickers/icons, free-floating candles — not stroke deformations) is an independent layer with language-consistent naming; no `标题装饰 /` layer overlaps or touches the main title ink (validate_layers.py).
 - Confirm `pc-parity-report.json` is `ok: true` for every language.
-- Confirm every variant has the expected editable DROP_SHADOW glow effects on its `主标题` group (count / colour / radius match the PC look — including languages where the PSD had the glow disabled but the PC component shows it); no language is missing its glow.
+- Confirm every variant has the expected editable DROP_SHADOW glow effects on its `主标题` group — count and all properties (visible, colour, offset, radius, spread, blendMode) match the expected values, and clipsContent is false so the glow is not clipped — including languages where the PSD had the glow disabled but the PC component shows it; no language is missing its glow; keep a post-glow screenshot as evidence.
 - Confirm the main title was rendered from a validated `role: "title_style"` plan that retains every visible style layer and clipped adjustment, and that the rendered title matches the PSD texture/gradient/contrast instead of a flattened bottom-layer export.
 - Confirm every PSD-derived `@2x` layer was either rendered from a fidelity-checked 2x PhotoCraft canvas (`render_scale >= 2`) or carries an explicit `render_2x_rejected: true` + `render_2x_note` fallback; check the manifest `source_kind`/`render_scale`/`source_size` and the passing layer validation report. Confirm decorative Shape/Smart Object layers such as Heartopia Logo and KR icon passed `check_render_fidelity.py`, and that the subtitle background does not contain extra inner strokes introduced by 2x `image.imageSize`.
 - Confirm Mivo-regenerated titles used reference images rendered from the complete-style, glow-off raw output (not base-only or glowed references).
@@ -95,6 +95,6 @@ If a language required Mivo regeneration, keep the regenerated title clearly lab
 
 When the PSD glow was turned off for reflow, add it back as an editable Figma effect instead of baking it:
 
-- A Drop Shadow on an image-filled rectangle follows the rectangle bounds, not the image alpha — wrap the main-title image in a group named `主标题` (child `主标题 / 图像`, group at bottom of the variant) and put the `DROP_SHADOW` effect on the group.
-- Read the PSD `DropShadow` effects (skip the dark crisp shadow already baked into the render), scale color/opacity/size/spread/distance by the title scale. Follow what the PC side visually shows: if the PSD has a language's glow disabled but the PC component shows it (cn/en/kr in this run), add it anyway — the default set is the small blue glow plus the large purple glow.
-- Keep the effects editable (do not flatten); re-run the audit with the group structure and expected effect counts.
+- A Drop Shadow on an image-filled rectangle follows the rectangle bounds, not the image alpha — wrap the main-title image in a group named `主标题` (child `主标题 / 图像`, group at bottom of the variant) and put the `DROP_SHADOW` effect on the group. Keep clipsContent = false on the variant so the glow is not clipped at the frame edge.
+- Read the PSD `DropShadow` effects (skip the dark crisp shadow already baked into the render). Scale only the spatial values by the title scale: `radius = size * scale`, `offset = distance * scale * (-cos(angle), sin(angle))` with Figma y pointing down (PS angle 115° → offset ≈ (0.423, 0.906) * distance * scale). Colour, opacity, spread and angle are NOT scaled. Follow the PC look: if the PSD has a language glow disabled but the PC component shows it (cn/en/kr in this run), add it anyway; the values and layer count follow the actual PSD DropShadows (this case: a small blue glow + a large purple glow). Figma radius vs Photoshop Size can differ slightly — eyeball the result and adjust.
+- Keep the effects editable (do not flatten); record the expected effect parameters in a JSON next to the manifest and re-run the audit (group structure, full effect properties, clipsContent, post-glow screenshot).
