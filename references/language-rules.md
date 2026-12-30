@@ -9,7 +9,12 @@ These rules are starting points, not a substitute for looking at the rendered re
 3. Reflow the main title by the language rules below; when a title is connected script/flat raster/missing font with no clean cut, regenerate a two-line main title with Mivo (`banana3`) using a reference rendered from the complete-style, glow-off 2x raw output, and validate copy and glyphs.
 4. Decide whether the subtitle is too long for one line; if so, reflow it by the language rules (Thai word segmentation, no split words, no orphan single word). Keep subtitle text and subtitle background as separate layers.
 5. Verify the subtitle background still fits the reflowed subtitle height with its original padding. If it does not fit, regenerate the subtitle background with Mivo (`banana3`) and re-check.
-6. Compose into the same fixed-size frame per language, validate, then assemble in the authorized Figma page only.
+6. Compose into the same fixed-size frame per language and validate local outputs; run `scripts/check_pc_parity.py` for every language until `pc-parity-report.json` is `ok: true`.
+7. Assemble in the authorized Figma page only (all authorized pages/languages, same layer naming); run the post-write cross-page audit.
+8. Restore the glow as an editable Figma `DROP_SHADOW` on the `主标题` group using `scripts/plan_figma_glow_effects.py`; keep `clipsContent=false` and effects editable.
+9. Recheck every variant against the PC appearance after placement (glow layers, editable effects, group/image structure, pixel audit) before delivery.
+
+Full numbered workflow: see `SKILL.md` steps 1–10.
 
 ## Universal rules
 

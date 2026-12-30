@@ -83,7 +83,7 @@ Skill 只会修改该链接指定的页面；其他页面、组件母版、实�
 python3 -m unittest discover -s tests
 ```
 
-典型流水线命令：
+典型流水线命令（完整命令与参数见 `references/scripts.md`）：
 
 ```bash
 python3 scripts/inspect_psd.py --psd <source.psd> --out task/psd_info.json
@@ -94,11 +94,14 @@ python3 scripts/validate_title_plan.py --plan task/layer-plans/kr-title-noglow.j
   --info-json task/psd_info.json --report task/title-plan-report.json
 python3 scripts/render_plan.py --plan task/layer-plans/kr-title-noglow.json \
   --info-json task/psd_info.json --psd <source.psd> --raw-dir task/raw
-python3 scripts/check_render_fidelity.py --base task/raw-1x/kr-title.png \
-  --scaled task/raw/kr-title.png --report task/fidelity-report.json
-python3 scripts/validate_layers.py --manifest task/out/manifest.json \
-  --layers-dir task/out --report task/layers-validation-report.json
+python3 scripts/check_render_fidelity.py --base task/raw-1x/kr-title-raw.png \
+  --scaled task/raw/kr-title-raw.png --report task/fidelity-report.json
+python3 scripts/validate_outputs.py --spec task/compose.json --out task/out
+python3 scripts/validate_layers.py --manifest task/out-layers/manifest.json \
+  --layers-dir task/out-layers --report task/layers-validation-report.json
 ```
+
+`validate_layers.py` 读取分层交付 manifest（`languages[code].layers`，每层带 `file` / `file_2x`），不是 `compose_frames.py` 写出的 `out/manifest.json`。
 
 ## 重要约束
 

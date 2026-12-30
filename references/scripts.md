@@ -73,15 +73,18 @@ python3 scripts/validate_layers.py \
   --report task/layers-validation-report.json
 ```
 
+- 注意 `validate_layers.py` 读取的是分层交付 manifest（`languages[code].layers`，每层带 `file` / `file_2x`），不是 `compose_frames.py` 写出的 `out/manifest.json`（那是 `validate_outputs.py` 用的合成结果 manifest）。
+
 ## Figma 发光参数换算（只生成 JSON，不写 Figma）
 
 ```bash
 python3 scripts/plan_figma_glow_effects.py \
   --psd <source.psd> --manifest task/out/manifest.json \
-  --titles cn=345,tc=310,en=276,... \
+  --titles cn=345,tc=310,en=276 \
   --output task/out/figma-glow-effects.json
 ```
 
+- `--titles` 每项必须是 `语言=主标题图层id`（来自本轮 PSD 的 detail info），用逗号分隔，不要保留占位省略号。
 - 换算与校准规则见 `references/figma-handoff.md` 的「Glow conversion calibration」。
 - 只有拿到用户当次明确授权的 Figma 链接才允许写入；脚本本身只读 PSD/manifest 并写本地 JSON。
 
