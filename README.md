@@ -21,12 +21,14 @@
 
 ## 使用前准备
 
-- 源 PSD 路径（保留图层；不要覆盖源文件）。
+- 源 PSD 路径（保留图层；不要覆盖源文件；新项目不复用旧素材）。
 - 目标语言列表、固定 frame 尺寸（例如 `750×586`）。
 - 目标 Figma 文件/页面链接（只有明确给出才允许写入；未给出时只做本地生成）。
 - PhotoCraft CLI（设置 `PHOTOCRAFT_CLI` 或在 `PATH` 中）。
 - Python 3 + Pillow + numpy。
 - 主标题无法安全拆分或改字时使用 Mivo 重新生成，默认模型 `banana3`。
+
+完整材料清单见 `references/next-run-checklist.md`。
 
 ## 使用示例
 
@@ -67,8 +69,11 @@ Skill 只会修改该链接指定的页面；其他页面、组件母版、实�
 - `references/authoring-plan.md` — PhotoCraft plan 结构与 `render_scale` 说明。
 - `references/language-rules.md` — 多语言换行规则、Mivo 升级策略。
 - `references/photocraft.md` — PhotoCraft CLI/MCP 用法、清晰度与保真检查。
-- `references/figma-handoff.md` — Figma 授权门禁、组件结构与写后审计。
+- `references/figma-handoff.md` — Figma 授权门禁、组件结构、外发光换算校准与写后审计。
 - `references/pitfalls.md` — 精简踩坑日志（按关键词查阅，不默认整份加载）。
+- `references/scripts.md` — 全部脚本命令速查与一键流水线。
+- `references/next-run-checklist.md` — 下一轮实战前需向用户收集的材料清单。
+- `CHANGELOG.md` — 各轮改动记录（日期取自 git log）。
 - `scripts/` — PSD 检查、plan 生成、渲染、合成、校验与保真检查脚本。
 - `tests/` — 单元测试。
 

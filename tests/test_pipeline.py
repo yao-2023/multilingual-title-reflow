@@ -1619,6 +1619,87 @@ class PipelineTests(unittest.TestCase):
             )
             self.assertNotEqual(bad.returncode, 0)
 
+    def test_plan_figma_glow_effects_angle_offset_and_unscaled_style(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shadows = [
+                {"DropShadow": {"angle": 0.0, "distance": 4.0, "size": 2.0, "spread": 0.2,
+                               "common": {"enabled": True, "opacity": 0.5},
+                               "color": {"c": [0.25, 0.5, 0.75, 0.0]}}},
+                {"DropShadow": {"angle": 0.0, "distance": 4.0, "size": 20.0, "spread": 0.2,
+                               "common": {"enabled": True, "opacity": 0.5},
+                               "color": {"c": [0.25, 0.5, 0.75, 0.0]}}},
+                {"DropShadow": {"angle": 90.0, "distance": 4.0, "size": 10.0, "spread": 0.0,
+                               "common": {"enabled": True, "opacity": 0.5},
+                               "color": {"c": [0.25, 0.5, 0.75, 0.0]}}},
+            ]
+            info = {"layers": [{"id": 1, "name": "EN", "children": [
+                {"id": 2, "name": "主标题", "effects": {"data": shadows}}]}]}
+            info_path = root / "detail.json"
+            info_path.write_text(json.dumps(info), encoding="utf-8")
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(
+                json.dumps({"languages": {"en": {"title": {"scale": 0.5}}}}), encoding="utf-8"
+            )
+            out_path = root / "glow.json"
+
+            res = run_script(
+                "plan_figma_glow_effects.py",
+                "--info-json", info_path,
+                "--manifest", manifest_path,
+                "--titles", "en=2",
+                "--output", out_path,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            effects = json.loads(out_path.read_text())["en"]
+            # size 2 <= default crisp threshold 5 is skipped
+            self.assertEqual(len(effects), 2)
+            left, down = effects
+            self.assertAlmostEqual(left["radius"], 10.0)
+            self.assertAlmostEqual(left["offset"]["x"], -2.0)
+            self.assertAlmostEqual(left["offset"]["y"], 0.0)
+            self.assertAlmostEqual(left["spread"], 0.2)
+            self.assertAlmostEqual(left["color"]["r"], 0.25)
+            self.assertAlmostEqual(left["color"]["g"], 0.5)
+            self.assertAlmostEqual(left["color"]["b"], 0.75)
+            self.assertAlmostEqual(left["color"]["a"], 0.5)
+            self.assertEqual(left["visible"], True)
+            self.assertEqual(left["blendMode"], "NORMAL")
+            # angle 90 with y-down space points down (x ~ 0)
+            self.assertAlmostEqual(down["radius"], 5.0)
+            self.assertAlmostEqual(down["offset"]["x"], 0.0)
+            self.assertAlmostEqual(down["offset"]["y"], 2.0)
+
+            # Changing the title scale scales only radius/offset, never colour/opacity/spread.
+            manifest_path.write_text(
+                json.dumps({"languages": {"en": {"title": {"scale": 0.25}}}}), encoding="utf-8"
+            )
+            res2 = run_script(
+                "plan_figma_glow_effects.py",
+                "--info-json", info_path,
+                "--manifest", manifest_path,
+                "--titles", "en=2",
+                "--output", out_path,
+            )
+            self.assertEqual(res2.returncode, 0, res2.stderr + res2.stdout)
+            scaled = json.loads(out_path.read_text())["en"][0]
+            self.assertAlmostEqual(scaled["radius"], 5.0)
+            self.assertAlmostEqual(scaled["offset"]["x"], -1.0)
+            self.assertAlmostEqual(scaled["spread"], 0.2)
+            self.assertAlmostEqual(scaled["color"]["a"], 0.5)
+
+            # Custom crisp threshold can keep the small shadow when requested.
+            res3 = run_script(
+                "plan_figma_glow_effects.py",
+                "--info-json", info_path,
+                "--manifest", manifest_path,
+                "--titles", "en=2",
+                "--crisp-max-size", 0,
+                "--output", out_path,
+            )
+            self.assertEqual(res3.returncode, 0, res3.stderr + res3.stdout)
+            self.assertEqual(len(json.loads(out_path.read_text())["en"]), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

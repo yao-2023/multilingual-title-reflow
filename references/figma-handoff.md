@@ -98,3 +98,41 @@ When the PSD glow was turned off for reflow, add it back as an editable Figma ef
 - A Drop Shadow on an image-filled rectangle follows the rectangle bounds, not the image alpha — wrap the main-title image in a group named `主标题` (child `主标题 / 图像`, group at bottom of the variant) and put the `DROP_SHADOW` effect on the group. Keep clipsContent = false on the variant so the glow is not clipped at the frame edge (with clipsContent=false a large glow can extend beyond the 750×586 frame — make sure the spill does not collide with neighbouring variants or surrounding UI).
 - Read the PSD `DropShadow` effects (skip the dark crisp shadow already baked into the render). Scale only the spatial values by the title scale: `radius = size * scale`, `offset = distance * scale * (-cos(angle), sin(angle))` with Figma y pointing down (PS angle 115° → offset ≈ (0.423, 0.906) * distance * scale). Colour, opacity, spread and angle are NOT scaled. Follow the PC look: if the PSD has a language glow disabled but the PC component shows it (cn/en/kr in this run), add it anyway; the values and layer count follow the actual PSD DropShadows (this case: a small blue glow + a large purple glow). Figma radius vs Photoshop Size can differ slightly — eyeball the result and adjust.
 - Run `scripts/plan_figma_glow_effects.py` (inputs: PSD detail info or --psd, manifest, --titles lang=layerId) to compute the values, and keep the effects editable (do not flatten); write the expected effect parameters to `out/figma-glow-effects.json` as `{languageCode: [ {type, color, offset, radius, spread, visible, blendMode} ]}` (the path the audit reads), then re-run the audit (group structure, full effect properties incl. showShadowBehindNode default true, clipsContent, post-glow screenshot).
+
+## Glow conversion calibration
+
+Conversion rules (implemented by `scripts/plan_figma_glow_effects.py`):
+
+- `radius = size × scale` (PS DropShadow Size → Figma DROP_SHADOW radius).
+- `offset = distance × scale × (-cos(angle), sin(angle))` with Figma y pointing down. PS angle 115° → `(-cos 115°, sin 115°) ≈ (0.423, 0.906)`; angle 0° → `(-1, 0)` (left), angle 90° → `(0, 1)` (down).
+- Colour, opacity, spread and angle are **not** scaled. Angle is only used to compute the offset.
+- `DropShadow` with `size <= 5` (default `--crisp-max-size`) is the crisp dark edge shadow already baked into the rendered title and is skipped.
+- `--respect-enabled` only keeps DropShadows enabled in the PSD; by default all glow DropShadows are emitted because the PC component may show a glow the PSD has switched off (cn/en/kr in the reference case).
+
+### Measured reference values
+
+| Case | PSD source | Title scale | Formula result | Notes |
+| --- | --- | --- | --- | --- |
+| This skill's reference PSD (small blue glow) | DropShadow size 33, distance 5, angle 115°, spread 0.04, opacity 30% | 0.5 | radius 16.5, offset (1.1, 2.3) | spread 0.04 kept unscaled |
+| Same PSD (large purple halo) | DropShadow size 123, distance 5, angle 115°, spread 0, opacity 80% (disabled in PSD, visible in PC) | 0.5 | radius 61.5, offset (1.1, 2.3) | still added because PC shows it |
+| Same PSD (crisp dark edge) | DropShadow size 3 | 0.5 | skipped | ≤5px, already baked into the render |
+| Sibling annual-review-2026 case (Outer Glow) | OuterGlow size 9, choke 6%, opacity 79%, #FEFDD9 | 0.3867 (592/1531) | radius 3.5 | eyeball-calibrated to Figma radius **2.5** (≈0.7× formula), spread 0, showShadowBehindNode true |
+
+### Typical size ranges (start here, then eyeball)
+
+Derived from the measured cases above; always re-run the formula for a new PSD and calibrate visually.
+
+- Crisp dark edge shadow: PS size ≤5px → skip (baked in).
+- Small coloured glow: PS size 20–40px → Figma radius ≈ 8–20px at title scale 0.4–0.6.
+- Large coloured halo: PS size 90–140px → Figma radius ≈ 40–70px at title scale 0.5; check the spill beyond the 750×586 frame does not hit neighbouring variants.
+- Outer Glow converted to Drop Shadow: Figma radius often needs ~0.7–1.0× the raw formula value (measured 3.5 → 2.5); never transfer PS choke into Figma spread (use spread 0) and keep `showShadowBehindNode: true` to avoid aliasing/mosaic.
+
+### Calibration method
+
+1. Run `plan_figma_glow_effects.py` to get the initial radii/offsets and write `out/figma-glow-effects.json`.
+2. Compare the PC component screenshot and the Figma variant screenshot at the same frame size: check the halo reach (how far the colour extends from the glyph edge), softness and opacity.
+3. If the Figma halo looks wider/softer than PC, reduce radius toward ~0.7–1.0× the formula value; if it looks too tight, go back up toward the formula value. Keep colour, opacity and spread at their PSD values.
+4. If a glow renders as a rectangular band around the bounding box, set `spread` to 0 (spread on an image-filled rectangle follows the rectangle bounds).
+5. Record the final calibrated values in `figma-glow-effects.json` and re-run the audit; keep the effect editable and leave a post-glow screenshot as evidence.
+
+Figma writes still require the user's currently authorized page link; calibration never authorizes a write.
