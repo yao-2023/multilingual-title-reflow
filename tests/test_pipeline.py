@@ -1520,5 +1520,105 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("outside the title subtree", res2.stdout)
 
 
+    def test_plan_figma_glow_effects_converts_and_scales(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            info = {
+                "layers": [
+                    {
+                        "id": 1,
+                        "name": "KR",
+                        "children": [
+                            {
+                                "id": 2,
+                                "name": "主标题",
+                                "effects": {
+                                    "data": [
+                                        {
+                                            "DropShadow": {
+                                                "angle": 115.0,
+                                                "distance": 5.0,
+                                                "size": 33.0,
+                                                "spread": 0.04,
+                                                "common": {"enabled": True, "opacity": 0.3},
+                                                "color": {"c": [0.1677, 0.514, 0.9294, 0.0]},
+                                            }
+                                        },
+                                        {
+                                            "DropShadow": {
+                                                "angle": 115.0,
+                                                "distance": 5.0,
+                                                "size": 3.0,
+                                                "spread": 1.0,
+                                                "common": {"enabled": True, "opacity": 0.8},
+                                                "color": {"c": [0.1333, 0.1686, 0.3569, 0.0]},
+                                            }
+                                        },
+                                        {
+                                            "DropShadow": {
+                                                "angle": 115.0,
+                                                "distance": 5.0,
+                                                "size": 123.0,
+                                                "spread": 0.0,
+                                                "common": {"enabled": False, "opacity": 0.8},
+                                                "color": {"c": [0.7204, 0.3412, 0.8784, 0.0]},
+                                            }
+                                        },
+                                        {"BevelEmboss": {"size": 6.0}},
+                                    ]
+                                },
+                            }
+                        ],
+                    }
+                ]
+            }
+            info_path = root / "detail.json"
+            info_path.write_text(json.dumps(info), encoding="utf-8")
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(
+                json.dumps({"languages": {"kr": {"title": {"scale": 0.5}}}}), encoding="utf-8"
+            )
+            out_path = root / "glow.json"
+
+            res = run_script(
+                "plan_figma_glow_effects.py",
+                "--info-json", info_path,
+                "--manifest", manifest_path,
+                "--titles", "kr=2",
+                "--output", out_path,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            data = json.loads(out_path.read_text())
+            self.assertEqual(len(data["kr"]), 2)
+            first = data["kr"][0]
+            self.assertEqual(first["type"], "DROP_SHADOW")
+            self.assertAlmostEqual(first["radius"], 16.5)
+            self.assertAlmostEqual(first["offset"]["x"], 1.1)
+            self.assertAlmostEqual(first["offset"]["y"], 2.3)
+            self.assertAlmostEqual(first["spread"], 0.04)
+            self.assertAlmostEqual(first["color"]["a"], 0.3)
+            self.assertAlmostEqual(data["kr"][1]["radius"], 61.5)
+
+            enabled_only = run_script(
+                "plan_figma_glow_effects.py",
+                "--info-json", info_path,
+                "--manifest", manifest_path,
+                "--titles", "kr=2",
+                "--output", out_path,
+                "--respect-enabled",
+            )
+            self.assertEqual(enabled_only.returncode, 0, enabled_only.stderr + enabled_only.stdout)
+            self.assertEqual(len(json.loads(out_path.read_text())["kr"]), 1)
+
+            bad = run_script(
+                "plan_figma_glow_effects.py",
+                "--info-json", info_path,
+                "--manifest", manifest_path,
+                "--titles", "kr=999",
+                "--output", out_path,
+            )
+            self.assertNotEqual(bad.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

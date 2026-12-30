@@ -57,7 +57,7 @@ description: "触发词：修改竖版标题字。当用户消息包含“修改
 6. **合成固定框并本地验收**：用分层合成流程将每种语言放进完全相同的固定尺寸 frame，`@2x` 直接从 2x 源分层渲染而不从 1x 放大，输出 1x/2x（必要时 3x）、预览图、contact sheet 与 manifest；用 `scripts/check_render_fidelity.py` 校验每个 2x pass 无结构异常（异常 pass 必须有 `render_2x_rejected` 记录并回退 1x raw），再用 `scripts/validate_outputs.py` 和 `scripts/validate_layers.py` 检查尺寸、越界、空层、紧 bbox、外发光剥离、PSD 图层 `render_scale >= 2`（或显式 rejected）与 `source_size` 不低于目标 2x、装饰与主标题重叠处底层完整性、副标题底包含与多行高度匹配；与主标题笔画重叠/接触的装饰层会被拦（源级 alpha 连通检查确认独立的装饰在 manifest 标 `independent_decoration: true` 后可跳过该启发式）。逐语言看预览，尤其检查变音符号、泰文分词、日文/韩文断行、字体回退，以及装饰拆开后底层是否完整。
 7. **与重排用的 PC raw 逐语言比对笔画（reflow parity，落版前硬门槛）**：每种语言的移动端主标题都要跟重排用的 PC raw 对齐叠图比对，确认笔画完全一致——不得缺笔、多笔、变形、错位或丢标点（含连笔变形、i 的点、问号下的点、逗号/撇号）。用 `scripts/check_pc_parity.py`：同版式语种用 `--pc` 直比；拆行语种用 `--pc-lines` 传逐行原稿；竖切语种用 `--cut-x`。逐语言写入 `pc-parity-report.json`（脚本按语言合并，全部语言须 `ok: true`）；发现任何笔画出入先回退重做，不得进入 Figma。脚本按宽高比（防非等比拉伸）与连通组件级比对；另需用 PSD composite 独立核对 raw 是否等于原稿，详见 `references/pc-parity.md`。
 8. **落 Figma 组装**：只有用户明确授权后才执行，严格按 `references/figma-handoff.md`，只写指定页面，把所有语言放进同一尺寸的组件 frame，按 `主标题` / `标题装饰 / <类型>` / `副标题 / 底` / `副标题 / 文字` 独立层重新组装，不直接复制现成设计稿，不碰其他页面与现有母版/实例。所有授权页面的所有语言变体统一处理；写后先跑跨页 audit（校验结构、几何、填充、主标题图片本身无烘焙发光、副标题底适配、装饰拆分且底层完整、其他页面未变）；第 9 步完成 group+效果后，以第 10 步的复核为最终 audit。
-9. **把发光以 Figma 图层效果加回主标题（可编辑）**：把 `主标题` 图片包一层同名 group（内层 `主标题 / 图像`，group 置底；`主标题` 现在是 GROUP，图片本身不带发光），在 group 上加 `DROP_SHADOW`——Figma 对带图片填充的矩形做投影是按矩形边界投的，直接加在图片层会得到一块矩形光。数值取自 PSD 的 `DropShadow`，**只有空间量按标题 scale 缩放**：`radius = size × scale`、`offset = distance × scale × (-cos(angle), sin(angle))`（Figma y 向下；PS angle 115° → offset ≈ (0.423, 0.906) × distance × scale）；颜色、透明度、spread 不缩放，angle 只用来算 offset。以 PSD 实际 DropShadow 与 PC 外观为准（即使 PSD 里该语言的 DropShadow 被关，只要 PC 端有发光也补上——本次 cn/en/kr 即如此；本次案例为蓝 33px 30% + 紫 123px 80% 两层，其他 PSD 按各自参数）；Figma radius 与 PS Size 的模糊核可能略差，需肉眼校准；变体保持 clipsContent=false 避免 frame 边裁切发光；效果保持可编辑，不要拍平成图片。
+9. **把发光以 Figma 图层效果加回主标题（可编辑）**：把 `主标题` 图片包一层同名 group（内层 `主标题 / 图像`，group 置底；`主标题` 现在是 GROUP，图片本身不带发光），在 group 上加 `DROP_SHADOW`——Figma 对带图片填充的矩形做投影是按矩形边界投的，直接加在图片层会得到一块矩形光。用 `scripts/plan_figma_glow_effects.py` 从 PSD 的 `DropShadow` 自动算出每个语言的 Figma 效果参数（写出 figma-glow-effects.json）；**只有空间量按标题 scale 缩放**：`radius = size × scale`、`offset = distance × scale × (-cos(angle), sin(angle))`（Figma y 向下；PS angle 115° → offset ≈ (0.423, 0.906) × distance × scale）；颜色、透明度、spread 不缩放，angle 只用来算 offset。以 PSD 实际 DropShadow 与 PC 外观为准（即使 PSD 里该语言的 DropShadow 被关，只要 PC 端有发光也补上——本次 cn/en/kr 即如此；本次案例为蓝 33px 30% + 紫 123px 80% 两层，其他 PSD 按各自参数）；Figma radius 与 PS Size 的模糊核可能略差，需肉眼校准；变体保持 clipsContent=false 避免 frame 边裁切发光；效果保持可编辑，不要拍平成图片。
 10. **复核（落版后逐语言对照 PC 外观）**：对每个变体逐一截图/对照 PC：① 该语言该有的发光层都在（不能漏语言，尤其 PSD 关但 PC 有的）；② 效果是可编辑的 Figma 图层效果（主标题 group 上 DROP_SHADOW 的数量/颜色/大小对得上）；③ 结构（主标题 group → 主标题 / 图像）、几何正确，外发光没有烘焙进图片；④ 像素级 audit 全过。发现漏的/不对的回退修完再交付。
 
 ## Scripts
@@ -105,6 +105,11 @@ python3 scripts/check_pc_parity.py \
   --mobile task/out/kr-main-title.png \
   --pc task/raw/kr-title-s1-raw.png --cut-x 1030 --language kr \
   --report task/pc-parity-report.json
+
+python3 scripts/plan_figma_glow_effects.py \
+  --psd <source.psd> --manifest task/out/manifest.json \
+  --titles cn=345,tc=310,en=276,... \
+  --output task/out/figma-glow-effects.json
 
 python3 scripts/compose_frames.py \
   --spec task/compose.json --raw-dir task/raw --out task/out
