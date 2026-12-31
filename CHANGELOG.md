@@ -2,6 +2,14 @@
 
 本 Skill 的变更记录。日期取自仓库 git log，格式 YYYY-MM-DD，从新到旧排列。
 
+## 2026-12-31
+
+### 新增
+
+- `scripts/check_line_break_review.py`：断行语义复核门——每语言 `line-break-review.json` 必须齐备；有标点的文案必须在标点后断行；`lines` 拼回等于 `title_copy`；复核 `cut_x` 与 manifest 一致；缺语言条目直接失败（含单测）。
+- `SKILL.md` / `references/language-rules.md` / `references/scripts.md`：新增「标点处断行 + 逐语言语义复核 + 复核记录」规范与检查门；`references/pitfalls.md` 新增第 11 条（断行没断在标点/意群边界）。
+- pony-kv 实战：修正葡语断行（`Ao lado dos pôneis, / brilhe em dobro`，切分 2494），9 语言逐语言语义复核并留存 `line-break-review.json`，更新 Figma 授权页面 2789:2 组件集并复核。
+
 ## 2026-12-30
 
 ### 新增

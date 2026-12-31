@@ -58,6 +58,18 @@ python3 scripts/check_pc_parity.py \
   --report task/pc-parity-report.json
 ```
 
+## 断行语义复核门（落版前硬门槛）
+
+```bash
+python3 scripts/check_line_break_review.py \
+  --review task/line-break-review.json \
+  --manifest task/out-layers/manifest.json \
+  --report task/line-break-review-report.json
+```
+
+- `line-break-review.json`：每语言 `title_copy` / `lines` / `break_kind` / `cut_x`（与 manifest 同一源图坐标）/ `rationale` / `ok`，可选 `evidence`。
+- 有标点的文案必须在标点后断行；`lines` 拼回必须等于 `title_copy`；复核 `cut_x` 必须等于 manifest 的切分值；缺语言条目直接失败。
+
 ## 合成与校验
 
 ```bash

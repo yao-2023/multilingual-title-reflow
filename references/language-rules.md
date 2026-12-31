@@ -30,6 +30,14 @@ Full numbered workflow: see `SKILL.md` steps 1–10.
 - For flat raster artwork, cut only at a visible gap between glyphs. A cut through a connected glyph or combining mark is a failure even if the code runs.
 - For Thai, Japanese, Korean, and other scripts where naive slicing fails, verify at full resolution; when uncertain, keep one line.
 
+## Line-break semantic review (mandatory gate)
+
+- **Punctuation rule**: when the title copy contains punctuation (`,` `，` `:` `：` `;` `；` `!` `！` `?` `？` `.` `。` `、` `…`), the line break must fall **after that punctuation** — e.g. PT `Ao lado dos pôneis, / brilhe em dobro` (never `…pôneis, brilhe / em dobro`), FR `Avec les poneys, / brillons de concert`, ES `En compañía de las ponis: / Brillo compartido`.
+- **No punctuation**: break at a sentence / phrase / word-group boundary; never split a word, a compound, or a phrase such as article/preposition + object (the documented EN exception: an article may end line 1, e.g. `Ring in the / New Year`).
+- **Per-language semantic review**: after cutting, render the mobile title and look at each language's actual rendered lines; confirm the break sits at the reviewed boundary. Do not trust cut coordinates alone (a gap index can be one word off: `find_title_cuts.py` lists gaps left→right and the gap after a comma is not always the widest one).
+- **Review record**: write `line-break-review.json` with one entry per language: `title_copy`, `lines` (the rendered lines), `break_kind` (`punctuation|sentence|phrase|word_group|single_line`), `cut_x` (same source-pixel space as the manifest `title.cut_x`), optional `cut_x_1x`, `rationale`, `ok: true`, optional `evidence` (reviewed preview image paths).
+- **Gate**: `scripts/check_line_break_review.py --review task/line-break-review.json --manifest task/out-layers/manifest.json --report task/line-break-review-report.json` must be `ok: true` before composing into the frame / writing Figma. The script fails when the copy has mid punctuation but no line ends with punctuation, when `lines` do not join back to `title_copy`, when the reviewed `cut_x` differs from the shipped split cut, or when a language has no review entry.
+
 ## Verified break plan
 
 | Language | Main title | Subtitle | Method / known pitfall |

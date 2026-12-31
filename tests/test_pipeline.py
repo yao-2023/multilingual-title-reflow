@@ -1701,5 +1701,54 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(len(json.loads(out_path.read_text())["en"]), 3)
 
 
+    def test_check_line_break_review_enforces_punctuation_and_cut(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = {
+                "languages": {
+                    "pt": {"layers": [{"slug": "main-title", "mode": "split_vertical", "cut_x": 2494}]},
+                    "fr": {"layers": [{"slug": "main-title", "mode": "split_vertical", "cut_x": 1848}]},
+                    "en": {"layers": [{"slug": "main-title", "mode": "split_vertical", "cut_x": 1988}]},
+                }
+            }
+            review = {
+                "languages": {
+                    "pt": {"title_copy": "Ao lado dos pôneis, brilhe em dobro", "lines": ["Ao lado dos pôneis,", "brilhe em dobro"], "break_kind": "punctuation", "cut_x": 2494, "rationale": "comma break", "ok": True},
+                    "fr": {"title_copy": "Avec les poneys, brillons de concert", "lines": ["Avec les poneys,", "brillons de concert"], "break_kind": "punctuation", "cut_x": 1848, "rationale": "comma break", "ok": True},
+                    "en": {"title_copy": "Join the Ponies on a Celestial Journey", "lines": ["Join the Ponies on a", "Celestial Journey"], "break_kind": "phrase", "cut_x": 1988, "rationale": "phrase break", "ok": True},
+                }
+            }
+            manifest_path = root / "manifest.json"
+            review_path = root / "review.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            review_path.write_text(json.dumps(review, ensure_ascii=False), encoding="utf-8")
+            ok = run_script("check_line_break_review.py", "--review", review_path, "--manifest", manifest_path)
+            self.assertEqual(ok.returncode, 0, ok.stderr + ok.stdout)
+
+            # Breaking after a comma but not AT the comma must fail.
+            bad = json.loads(json.dumps(review))
+            bad["languages"]["pt"]["lines"] = ["Ao lado dos pôneis, brilhe", "em dobro"]
+            review_path.write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+            fail = run_script("check_line_break_review.py", "--review", review_path, "--manifest", manifest_path)
+            self.assertNotEqual(fail.returncode, 0)
+            report = json.loads(fail.stdout)
+            self.assertTrue(any("punctuation" in e for e in report["errors"]), report["errors"])
+
+            # Reviewed cut must match the shipped split cut.
+            bad2 = json.loads(json.dumps(review))
+            bad2["languages"]["fr"]["cut_x"] = 999
+            review_path.write_text(json.dumps(bad2, ensure_ascii=False), encoding="utf-8")
+            fail2 = run_script("check_line_break_review.py", "--review", review_path, "--manifest", manifest_path)
+            self.assertNotEqual(fail2.returncode, 0)
+            self.assertTrue(any("cut_x" in e for e in json.loads(fail2.stdout)["errors"]))
+
+            # Missing review entry for a shipped language must fail.
+            bad3 = json.loads(json.dumps(review))
+            del bad3["languages"]["en"]
+            review_path.write_text(json.dumps(bad3, ensure_ascii=False), encoding="utf-8")
+            fail3 = run_script("check_line_break_review.py", "--review", review_path, "--manifest", manifest_path)
+            self.assertNotEqual(fail3.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
